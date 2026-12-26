@@ -71,8 +71,8 @@ nfpms:
       - src: packaging/systemd/api.env
         dst: /etc/default/gopad-api
         packager: deb
-      - src: packaging/config/api.yaml
-        dst: /etc/gopad/api.yaml
+      - src: packaging/config/server.yaml
+        dst: /etc/gopad/server.yaml
         type: config|noreplace
       - dst: /var/lib/gopad
         type: dir
