@@ -1,0 +1,23 @@
+model
+  schema 1.1
+
+type user
+
+type group
+  relations
+    define owner: [user]
+    define admin: [user] or owner
+    define user: [user] or admin
+
+type workspace
+  relations
+    define owner: [user, group#user]
+    define admin: [user, group#user] or owner
+    define user: [user, group#user] or admin
+
+type document
+  relations
+    define parent: [workspace]
+    define owner: [user, group#user] or owner from parent
+    define admin: [user, group#user] or owner or admin from parent
+    define user: [user, group#user] or admin or user from parent

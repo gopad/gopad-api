@@ -3,12 +3,12 @@ package v1
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/gopad/gopad-api/pkg/model"
 	"github.com/gopad/gopad-api/pkg/store"
-	"github.com/rs/zerolog/log"
 )
 
 // contextKey provides a type for use with context.WithValue.
@@ -40,11 +40,12 @@ func (a *API) GroupToContext(next http.Handler) http.Handler {
 				return
 			}
 
-			log.Error().
-				Err(err).
-				Str("action", "GroupToContext").
-				Str("group", id).
-				Msg("Failed to load group")
+			slog.Error(
+				"Failed to load group",
+				slog.Any("error", err),
+				slog.String("action", "GroupToContext"),
+				slog.String("group", id),
+			)
 
 			a.RenderNotify(w, r, Notification{
 				Message: ToPtr("Failed to load group"),
@@ -96,11 +97,12 @@ func (a *API) UserToContext(next http.Handler) http.Handler {
 				return
 			}
 
-			log.Error().
-				Err(err).
-				Str("action", "UserToContext").
-				Str("user", id).
-				Msg("Failed to load user")
+			slog.Error(
+				"Failed to load user",
+				slog.Any("error", err),
+				slog.String("action", "UserToContext"),
+				slog.String("user", id),
+			)
 
 			a.RenderNotify(w, r, Notification{
 				Message: ToPtr("Failed to load user"),

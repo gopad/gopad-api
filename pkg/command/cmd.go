@@ -1,6 +1,8 @@
 package command
 
 import (
+	"strings"
+
 	"github.com/gopad/gopad-api/pkg/command/flags"
 	"github.com/gopad/gopad-api/pkg/config"
 	"github.com/gopad/gopad-api/pkg/version"
@@ -11,9 +13,16 @@ var (
 	rootCmd = &cobra.Command{
 		Use:           "gopad-api",
 		Short:         "Etherpad for markdown with Go",
-		Version:       version.String,
 		SilenceErrors: false,
 		SilenceUsage:  true,
+
+		Version: strings.Join(
+			[]string{
+				version.String,
+				version.Revision,
+			},
+			"@",
+		),
 
 		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
 			return setupLogger()
