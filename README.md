@@ -1,11 +1,11 @@
 # Gopad: API server
 
-[![General Workflow][general-workflow-badge]][general-workflow]
-[![Join the Matrix chat][matrix-badge]][matrix]
-[![Codacy Badge][codacy-badge]][codacy]
-[![Go Reference][go-reference-badge]][go-reference]
-[![GitHub Repo][repository-badge]][repository]
-[![Hosted By: Cloudsmith][cloudsmith-badge]][cloudsmith]
+[![General Workflow](https://github.com/gopad/gopad-api/actions/workflows/general.yml/badge.svg)](https://github.com/gopad/gopad-api/actions/workflows/general.yml)
+[![Join the Matrix chat at https://matrix.to/#/#gopad:matrix.org](https://img.shields.io/badge/matrix-%23gopad-7bc9a4.svg)](https://matrix.to/#/#gopad:matrix.org)
+[![Codacy Badge](https://app.codacy.com/project/badge/Grade/7143ea13bd644aa3be6749ca967be7d0)](https://app.codacy.com/gh/gopad/gopad-api/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
+[![Go Reference](https://pkg.go.dev/badge/github.com/gopad/gopad-api.svg)](https://pkg.go.dev/github.com/gopad/gopad-api)
+[![GitHub Repo](https://img.shields.io/badge/github-repo-yellowgreen)](https://github.com/gopad/gopad-api)
+[![Hosted By: Cloudsmith](https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square)](https://cloudsmith.com)
 
 <!-- prettier-ignore -->
 > [!CAUTION]
@@ -75,15 +75,15 @@ task watch:frontend
 ```
 
 The development server of the backend should be running on
-[http://localhost:8080][localhost-backend] while the frontend should be running
-on [http://localhost:5173][localhost-frontend]. Generally it supports hot
-reloading which means the services are automatically restarted/reloaded on code
-changes.
+[http://localhost:8080](http://localhost:8080) while the frontend should be
+running on [http://localhost:5173](http://localhost:5173). Generally it supports
+hot reloading which means the services are automatically restarted/reloaded on
+code changes.
 
 ## Security
 
 If you find a security issue please contact
-[gopad@webhippie.de][security-contact] first.
+[gopad@webhippie.de](mailto:gopad@webhippie.de) first.
 
 ## Contributing
 
@@ -133,37 +133,18 @@ Apache-2.0
 Copyright (c) 2018 Thomas Boerger <thomas@webhippie.de>
 ```
 
-[cloudsmith-badge]:
-  https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square
 [cloudsmith]: https://cloudsmith.com/
-[codacy-badge]:
-  https://app.codacy.com/project/badge/Grade/7143ea13bd644aa3be6749ca967be7d0
-[codacy]:
-  https://app.codacy.com/gh/gopad/gopad-api/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade
 [commits]: https://www.conventionalcommits.org/en/v1.0.0/
 [devcontainer]: https://containers.dev/
 [dockerhub]: https://hub.docker.com/r/gopad/gopad-api/tags/
 [docs]: https://gopad.eu/
 [downloads]: https://dl.gopad.eu
-[general-workflow-badge]:
-  https://github.com/gopad/gopad-api/actions/workflows/general.yml/badge.svg
-[general-workflow]:
-  https://github.com/gopad/gopad-api/actions/workflows/general.yml
 [ghcr]: https://github.com/orgs/gopad/packages
-[go-reference-badge]: https://pkg.go.dev/badge/github.com/gopad/gopad-api.svg
-[go-reference]: https://pkg.go.dev/github.com/gopad/gopad-api
 [gotask]: https://taskfile.dev/installation/
 [homebrew]: https://github.com/gopad/homebrew-gopad
-[localhost-backend]: http://localhost:8080
-[localhost-frontend]: http://localhost:5173
-[matrix-badge]: https://img.shields.io/badge/matrix-%23gopad-7bc9a4.svg
-[matrix]: https://matrix.to/#/#gopad:matrix.org
 [mise-install]: https://mise.jdx.dev/getting-started.html
 [mise]: https://mise.jdx.dev/
 [quay]: https://quay.io/repository/gopad/gopad-api?tab=tags
 [releases]: https://github.com/gopad/gopad-api/releases
-[repository-badge]: https://img.shields.io/badge/github-repo-yellowgreen
-[repository]: https://github.com/gopad/gopad-api
-[security-contact]: mailto:gopad@webhippie.de
 [semver]: https://semver.org/
 [thomas-boerger]: https://github.com/tboerger
