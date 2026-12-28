@@ -400,7 +400,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Run the database migrations as a Helm hook (pre-install, pre-upgrade) before the pods start. The hook is configured by environment variables from the values of config.database, because the ConfigMap and the Secrets of the release do not exist yet on the first install, see SPEC.md (Helm chart). While it runs the server starts with database.migrate false and waits for it, so it is required with more than one replica. With false the server migrates by itself, which is only possible with one replica."
+          "description": "Run the database migrations as a Helm hook (pre-install, pre-upgrade) before the pods start. With the hook the server does not migrate on start (database.migrate is false), which is required with more than one replica. Only rendered with a networked database, SQLite keeps the built-in migrations. The hook is configured by environment variables from the values of config.database, because the ConfigMap and the Secrets of the release do not exist yet on the first install, see SPEC.md (Helm chart)."
         },
         "annotations": {
           "type": "object",
@@ -1212,7 +1212,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "The configuration file, rendered from these keys"
+      "description": "The configuration file, rendered from these keys. Computed by the chart and not to be set here: server.addr, server.replicas, metrics.addr, log.pretty, log.color, auth.config and database.migrate (false when the migrate hook job runs, true for the built-in migrations of a single node)."
     },
     "secrets": {
       "type": "object",

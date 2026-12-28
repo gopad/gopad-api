@@ -225,12 +225,12 @@ server:
 # -- (object) Settings of the migrate hook job, only rendered with a networked database
 migrate:
   # -- (bool) Run the database migrations as a Helm hook (pre-install, pre-upgrade)
-  # before the pods start. The hook is configured by environment variables from
+  # before the pods start. With the hook the server does not migrate on start
+  # (database.migrate is false), which is required with more than one replica.
+  # Only rendered with a networked database, SQLite keeps the built-in
+  # migrations. The hook is configured by environment variables from
   # the values of config.database, because the ConfigMap and the Secrets of the
   # release do not exist yet on the first install, see SPEC.md (Helm chart).
-  # While it runs the server starts with database.migrate false and waits for
-  # it, so it is required with more than one replica. With false the server
-  # migrates by itself, which is only possible with one replica.
   enabled: true
 
   # -- (object) Additional annotations for the migrate hook job
@@ -272,15 +272,14 @@ migrate:
 
 # The configuration of the server, rendered into a ConfigMap that is mounted as
 # a directory at /etc/gopad (see SPEC.md, Helm chart). The keys are the keys of
-# config/config.yml; a key that is not set keeps the default of the binary. The
-# chart computes server.addr, server.replicas, metrics.addr, log.pretty,
-# log.color, auth.config and database.migrate itself, they are not set here:
-# database.migrate is false when the migrate hook job runs the migrations and
-# true otherwise.
+# config/config.yml; a key that is not set keeps the default of the binary.
 # Only real configuration keys belong here. Secrets are never part of it: the
 # file holds file:///etc/secrets/<name>/<key> references and the values live
 # under `secrets` below.
-# -- (object) The configuration file, rendered from these keys
+# -- (object) The configuration file, rendered from these keys. Computed by the
+# chart and not to be set here: server.addr, server.replicas, metrics.addr,
+# log.pretty, log.color, auth.config and database.migrate (false when the migrate
+# hook job runs, true for the built-in migrations of a single node).
 config:
   # -- (object) Settings of the web server
   server:

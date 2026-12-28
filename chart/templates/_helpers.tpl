@@ -71,12 +71,6 @@ per problem, like the server does with server.strict.
 {{- define "gopad-api.validate" -}}
 {{- $problems := list -}}
 {{- $c := .Values.config -}}
-{{- if hasKey $c.database "migrate" -}}
-{{- $problems = append $problems "config.database.migrate is computed by the chart, remove it: the migrate hook job runs the migrations whenever it is rendered" -}}
-{{- end -}}
-{{- if and (gt (int .Values.server.replicas) 1) (include "gopad-api.migrate.builtin" .) -}}
-{{- $problems = append $problems "more than one replica needs the migrate hook job and no built-in migrations: set migrate.enabled true, use a networked config.database.driver and an authz that is not embedded on sqlite3" -}}
-{{- end -}}
 {{- if not (has .Values.profile (list "standalone" "ha")) -}}
 {{- $problems = append $problems (printf "profile must be standalone or ha, got %q" .Values.profile) -}}
 {{- end -}}
@@ -99,6 +93,9 @@ per problem, like the server does with server.strict.
 {{- if and (eq $c.ratelimit.enabled true) (eq $c.ratelimit.driver "memory") -}}
 {{- $problems = append $problems "config.ratelimit.driver memory is per replica, use redis" -}}
 {{- end -}}
+{{- end -}}
+{{- if and (or (eq .Values.profile "ha") (gt (int .Values.server.replicas) 1)) (include "gopad-api.migrate.builtin" .) -}}
+{{- $problems = append $problems "several replicas need the migrate hook job, set migrate.enabled to true: the built-in migrations of the server must be off with more than one replica" -}}
 {{- end -}}
 {{- if and (eq $c.authz.mode "external") (not $c.authz.api) -}}
 {{- $problems = append $problems "config.authz.api is required for config.authz.mode external" -}}
@@ -146,7 +143,10 @@ the authorization datastore, and never mounts anything of the release.
 Passwords come from the Secret of the hook (see migrate-secret.yaml) or from
 an existing Secret that the user keeps.
 */}}
-{{/* The migrate hook job runs with a networked database only. */}}
+{{/*
+The migrate hook job runs with a networked database only. With it the server
+does not migrate on start, without it (SQLite, one volume) it does.
+*/}}
 {{- define "gopad-api.migrate.enabled" -}}
 {{- if and .Values.migrate.enabled (ne .Values.config.database.driver "sqlite3") -}}true{{- end -}}
 {{- end -}}
