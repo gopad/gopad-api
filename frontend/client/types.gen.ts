@@ -9,11 +9,6 @@ export type AuthToken = {
   readonly expires_at?: string
 }
 
-export type AuthVerify = {
-  readonly username: string
-  readonly created_at?: string
-}
-
 /**
  * Profile
  *
@@ -625,35 +620,6 @@ export type RefreshAuthResponses = {
 
 export type RefreshAuthResponse =
   RefreshAuthResponses[keyof RefreshAuthResponses]
-
-export type VerifyAuthData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/auth/verify'
-}
-
-export type VerifyAuthErrors = {
-  /**
-   * Failed to generate or validate token
-   */
-  401: Notification
-  /**
-   * Some internal server error
-   */
-  500: Notification
-}
-
-export type VerifyAuthError = VerifyAuthErrors[keyof VerifyAuthErrors]
-
-export type VerifyAuthResponses = {
-  /**
-   * Metadata of the auth token
-   */
-  200: AuthVerify
-}
-
-export type VerifyAuthResponse = VerifyAuthResponses[keyof VerifyAuthResponses]
 
 export type ShowProfileData = {
   body?: never

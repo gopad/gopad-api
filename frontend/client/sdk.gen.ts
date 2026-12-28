@@ -126,9 +126,6 @@ import type {
   UpdateUserData,
   UpdateUserErrors,
   UpdateUserResponses,
-  VerifyAuthData,
-  VerifyAuthErrors,
-  VerifyAuthResponses,
 } from './types.gen'
 
 export type Options<
@@ -236,25 +233,6 @@ export const refreshAuth = <ThrowOnError extends boolean = false>(
       { scheme: 'bearer', type: 'http' },
     ],
     url: '/auth/refresh',
-    ...options,
-  })
-
-/**
- * Verify validity for an authentication token
- */
-export const verifyAuth = <ThrowOnError extends boolean = false>(
-  options?: Options<VerifyAuthData, ThrowOnError>
-): RequestResult<VerifyAuthResponses, VerifyAuthErrors, ThrowOnError> =>
-  (options?.client ?? client).get<
-    VerifyAuthResponses,
-    VerifyAuthErrors,
-    ThrowOnError
-  >({
-    security: [
-      { name: 'X-API-Key', type: 'apiKey' },
-      { scheme: 'bearer', type: 'http' },
-    ],
-    url: '/auth/verify',
     ...options,
   })
 

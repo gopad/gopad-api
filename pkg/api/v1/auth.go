@@ -13,7 +13,6 @@ import (
 	"github.com/gobwas/glob"
 	"github.com/gopad/gopad-api/pkg/authn"
 	"github.com/gopad/gopad-api/pkg/middleware/current"
-	"github.com/gopad/gopad-api/pkg/model"
 	"github.com/gopad/gopad-api/pkg/secret"
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/templates"
@@ -526,27 +525,9 @@ func (a *API) RefreshAuth(w http.ResponseWriter, r *http.Request) {
 	)
 }
 
-// VerifyAuth implements the v1.ServerInterface.
-func (a *API) VerifyAuth(w http.ResponseWriter, r *http.Request) {
-	principal := current.GetUser(
-		r.Context(),
-	)
-
-	render.JSON(w, r,
-		a.convertAuthVerify(principal),
-	)
-}
-
 func (a *API) convertAuthToken(record string) AuthToken {
 	return AuthToken{
 		Token: ToPtr(record),
-	}
-}
-
-func (a *API) convertAuthVerify(record *model.User) AuthVerify {
-	return AuthVerify{
-		Username:  ToPtr(record.Username),
-		CreatedAt: ToPtr(record.CreatedAt),
 	}
 }
 

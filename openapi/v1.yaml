@@ -156,21 +156,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /auth/verify:
-    get:
-      summary: "Verify validity for an authentication token"
-      operationId: "VerifyAuth"
-      x-authz: {authenticated: true}
-      tags:
-        - "auth"
-      responses:
-        "200":
-          $ref: "#/components/responses/VerifyResponse"
-        "401":
-          $ref: "#/components/responses/InvalidTokenError"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
   /profile/self:
     get:
       summary: "Fetch profile details of the personal account"
@@ -1394,12 +1379,6 @@ components:
                 items:
                   $ref: "#/components/schemas/Provider"
 
-    VerifyResponse:
-      description: "Metadata of the auth token"
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/AuthVerify"
     LoginResponse:
       description: "Generated token with expire date"
       content:
@@ -1642,21 +1621,6 @@ components:
           type: "string"
           readOnly: true
         expires_at:
-          type: "string"
-          format: "date-time"
-          x-omitempty: true
-          x-nullable: true
-          readOnly: true
-
-    AuthVerify:
-      type: "object"
-      required:
-        - "username"
-      properties:
-        username:
-          type: "string"
-          readOnly: true
-        created_at:
           type: "string"
           format: "date-time"
           x-omitempty: true

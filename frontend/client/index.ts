@@ -42,7 +42,6 @@ export {
   updateProfile,
   updateServiceAccount,
   updateUser,
-  verifyAuth,
 } from './sdk.gen'
 export type {
   AccessToken,
@@ -61,7 +60,6 @@ export type {
   AuthProviderParam,
   AuthStateParam,
   AuthToken,
-  AuthVerify,
   CallbackProviderData,
   CallbackProviderError,
   CallbackProviderErrors,
@@ -286,9 +284,4 @@ export type {
   UserParam,
   UserWritable,
   Validation,
-  VerifyAuthData,
-  VerifyAuthError,
-  VerifyAuthErrors,
-  VerifyAuthResponse,
-  VerifyAuthResponses,
 } from './types.gen'
