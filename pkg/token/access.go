@@ -141,11 +141,11 @@ func checksum(head string) string {
 }
 
 func randomString(length int) (string, error) {
-	max := big.NewInt(int64(len(alphabet)))
+	limit := big.NewInt(int64(len(alphabet)))
 	out := make([]byte, length)
 
 	for i := range out {
-		n, err := rand.Int(rand.Reader, max)
+		n, err := rand.Int(rand.Reader, limit)
 
 		if err != nil {
 			return "", err

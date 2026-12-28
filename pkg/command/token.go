@@ -174,14 +174,14 @@ func createAccessToken(ctx context.Context, storage *store.Store, conf *config.C
 	}
 
 	if expires > 0 {
-		if max := conf.Auth.Token.MaxLifetime; max > 0 && expires > max {
+		if limit := conf.Auth.Token.MaxLifetime; limit > 0 && expires > limit {
 			slog.Warn(
 				"Lifetime capped by auth.token.max_lifetime",
 				slog.Duration("requested", expires),
-				slog.Duration("max_lifetime", max),
+				slog.Duration("max_lifetime", limit),
 			)
 
-			expires = max
+			expires = limit
 		}
 
 		params.ExpiresAt = time.Now().Add(expires)

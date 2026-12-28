@@ -129,7 +129,7 @@ func TestExamplesAreTheDefaults(t *testing.T) {
 		got := DefaultMap(cfg)
 
 		for key, value := range want {
-			assert.Equal(t, comparable(value), comparable(got[key]), "%s: %s differs from its default", file, key)
+			assert.Equal(t, normalized(value), normalized(got[key]), "%s: %s differs from its default", file, key)
 		}
 	}
 }
@@ -161,8 +161,8 @@ func TestExamplesHoldTheSameContent(t *testing.T) {
 	assert.JSONEq(t, string(a), string(b))
 }
 
-// comparable treats an empty list or map like a missing one.
-func comparable(value any) any {
+// normalized treats an empty list or map like a missing one.
+func normalized(value any) any {
 	rv := reflect.ValueOf(value)
 
 	switch rv.Kind() {

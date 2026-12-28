@@ -223,7 +223,7 @@ func TestAuthorizer(t *testing.T) {
 
 	checker.allowed["user:"+owner.ID+" admin group:"+group.ID] = true
 
-	real, err := GetSpec()
+	contract, err := GetSpec()
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -234,13 +234,13 @@ func TestAuthorizer(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"public without user", real, "/auth/config", nil, http.StatusOK, ""},
-		{"authenticated without user", real, "/groups", nil, http.StatusUnauthorized, ""},
-		{"list for user", real, "/groups", owner, http.StatusOK, ""},
-		{"platform denied", real, "/groups/" + group.ID, owner, http.StatusForbidden, ""},
-		{"platform allowed loads record", real, "/groups/" + group.ID, admin, http.StatusOK, group.ID},
-		{"platform allowed loads user", real, "/users/" + owner.ID, admin, http.StatusOK, owner.ID},
-		{"platform missing record", real, "/groups/nope", admin, http.StatusNotFound, ""},
+		{"public without user", contract, "/auth/config", nil, http.StatusOK, ""},
+		{"authenticated without user", contract, "/groups", nil, http.StatusUnauthorized, ""},
+		{"list for user", contract, "/groups", owner, http.StatusOK, ""},
+		{"platform denied", contract, "/groups/" + group.ID, owner, http.StatusForbidden, ""},
+		{"platform allowed loads record", contract, "/groups/" + group.ID, admin, http.StatusOK, group.ID},
+		{"platform allowed loads user", contract, "/users/" + owner.ID, admin, http.StatusOK, owner.ID},
+		{"platform missing record", contract, "/groups/nope", admin, http.StatusNotFound, ""},
 		{"relation allowed", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}"}), "/groups/" + group.ID, owner, http.StatusOK, group.ID},
 		{"relation denied is 404", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}"}), "/groups/" + group.ID, admin, http.StatusNotFound, ""},
 		{"relation backend error is unavailable", scoped(t, map[string]any{"relation": "admin", "object": "group:broken"}), "/groups/" + group.ID, owner, http.StatusServiceUnavailable, ""},
