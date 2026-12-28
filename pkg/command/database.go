@@ -102,7 +102,7 @@ func dbCleanupAction(ccmd *cobra.Command, _ []string) {
 	if err := storage.Tokens.Cleanup(
 		context.Background(),
 	); err != nil {
-		common.Fail(err, "Failed to cleanup access tokens")
+		common.Fail(err, "Failed to cleanup tokens")
 	}
 
 	slog.Info(
@@ -122,10 +122,10 @@ func dbMigrateAction(ccmd *cobra.Command, _ []string) {
 
 	if group.IsZero() {
 		slog.Info(
-			"Noting to migrate",
+			"Nothing to migrate",
 		)
 	} else {
-		slog.Debug(
+		slog.Info(
 			"Finished migrate",
 		)
 	}
@@ -143,10 +143,10 @@ func dbRollbackAction(ccmd *cobra.Command, _ []string) {
 
 	if group.IsZero() {
 		slog.Info(
-			"Noting to rollback",
+			"Nothing to rollback",
 		)
 	} else {
-		slog.Debug(
+		slog.Info(
 			"Finished rollback",
 		)
 	}

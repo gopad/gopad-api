@@ -126,7 +126,7 @@ type Queue struct {
 	TLS TLS `mapstructure:"tls"`
 	// Settings of the embedded queue.
 	Embedded QueueEmbedded `mapstructure:"embedded"`
-	// How long a dead letter is kept before the queue removes it.
+	// How long a job that could not be worked is kept in the dead letter queue.
 	DLQMaxAge time.Duration `mapstructure:"dlq_max_age"`
 }
 

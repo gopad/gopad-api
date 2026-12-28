@@ -282,7 +282,7 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 
 			slog.Info(
 				"Shutdown application gracefully",
-				slog.Any("error", reason),
+				slog.Any("reason", reason),
 			)
 		})
 	}
@@ -336,7 +336,7 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 
 			slog.Info(
 				"Metrics shutdown gracefully",
-				slog.Any("error", reason),
+				slog.Any("reason", reason),
 			)
 		})
 	}

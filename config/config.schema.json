@@ -589,10 +589,10 @@
         },
         "token": {
           "additionalProperties": false,
-          "description": "Access tokens of users and service accounts.",
+          "description": "Personal and service account access tokens.",
           "properties": {
             "max_lifetime": {
-              "description": "Longest lifetime of an access token, also the default when none is asked for.",
+              "description": "Longest lifetime of an access token, a token without an expiry gets this one.",
               "type": [
                 "string",
                 "null"
@@ -939,7 +939,7 @@
           ]
         },
         "dlq_max_age": {
-          "description": "How long a dead letter is kept before the queue removes it.",
+          "description": "How long a job that could not be worked is kept in the dead letter queue.",
           "type": [
             "string",
             "null"

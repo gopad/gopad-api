@@ -108,15 +108,16 @@ type Auth struct {
 	Config string `mapstructure:"config"`
 	// External OpenID Connect providers, all active at the same time, required with mode external unless auth.config provides them.
 	Providers []AuthProvider `mapstructure:"providers"`
-	// Access tokens of users and service accounts.
-	Token AuthToken `mapstructure:"token"`
 	// Settings of the embedded Dex.
 	Dex AuthDex `mapstructure:"dex"`
+	// Personal and service account access tokens.
+	Token AuthToken `mapstructure:"token"`
 }
 
-// AuthToken defines the access tokens (gpt_...) of users and service accounts.
+// AuthToken defines the access tokens (gpt_), the ones of users and the ones of
+// service accounts.
 type AuthToken struct {
-	// Longest lifetime of an access token, also the default when none is asked for.
+	// Longest lifetime of an access token, a token without an expiry gets this one.
 	MaxLifetime time.Duration `mapstructure:"max_lifetime"`
 }
 

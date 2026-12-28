@@ -9,7 +9,7 @@ import (
 
 // ResolveSecrets replaces every secret setting (the fields tagged
 // `secret:"true"`) that carries a file:// or base64:// reference by its
-// content, with Value. Settings without a reference are left alone. It
+// content, with value. Settings without a reference are left alone. It
 // returns the file behind every file:// reference by key, so that a watcher
 // can notice when a mounted secret is rotated.
 func ResolveSecrets(c *Config) (map[string]string, error) {
