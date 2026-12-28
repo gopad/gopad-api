@@ -18,7 +18,7 @@ type external struct {
 	nc *nats.Conn
 }
 
-func newExternal(cfg config.Queue, extra ...Option) (Broker, error) {
+func newExternal(cfg config.Queue) (Broker, error) {
 	// The client stops reconnecting after 60 attempts by default, which would
 	// leave this instance without a queue for good after a longer outage of
 	// the NATS server. Keep trying, subscriptions are restored on reconnect.
@@ -44,7 +44,7 @@ func newExternal(cfg config.Queue, extra ...Option) (Broker, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	jobs, err := newDurable(ctx, nc, jetstream.FileStorage, cfg, extra...)
+	jobs, err := newDurable(ctx, nc, jetstream.FileStorage, cfg.DLQMaxAge)
 
 	if err != nil {
 		nc.Close()
@@ -87,6 +87,10 @@ func (e *external) Ready(ctx context.Context) error {
 }
 
 func (e *external) Close() error {
+	if e.stopAdvisory != nil {
+		_ = e.stopAdvisory()
+	}
+
 	if err := e.nc.Drain(); err != nil {
 		e.nc.Close()
 	}

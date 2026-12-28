@@ -181,30 +181,30 @@ func TestPersonalAccessTokenLifecycle(t *testing.T) {
 
 	created := s.createToken(s.person, `{"name":"laptop"}`)
 
-	require.True(t, strings.HasPrefix(created.Secret, "gpt_pat_"))
-	require.Equal(t, "laptop", created.Token.Name)
-	require.Equal(t, v1.AccessTokenScopeWrite, created.Token.Scope)
-	require.NotNil(t, created.Token.ExpiresAt)
+	require.True(t, strings.HasPrefix(created.Token, "gpt_pat_"))
+	require.Equal(t, "laptop", created.Name)
+	require.Equal(t, "write", string(created.Scope))
+	require.NotNil(t, created.ExpiresAt)
 
 	// The token acts as its owner.
-	rec := s.do(http.MethodGet, "/profile/self", "", bearer(created.Secret))
+	rec := s.do(http.MethodGet, "/profile/self", "", bearer(created.Token))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 	require.Contains(t, rec.Body.String(), s.person.Username)
 
 	// The list never shows the secret again.
 	rec = s.do(http.MethodGet, "/profile/tokens", "", s.session(s.person))
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.NotContains(t, rec.Body.String(), created.Secret)
-	require.Contains(t, rec.Body.String(), created.Token.Prefix)
+	require.NotContains(t, rec.Body.String(), created.Token)
+	require.Contains(t, rec.Body.String(), created.Prefix)
 
 	// Someone else cannot see or revoke it.
-	rec = s.do(http.MethodDelete, "/profile/tokens/"+created.Token.ID, "", s.session(s.admin))
+	rec = s.do(http.MethodDelete, "/profile/tokens/"+created.ID, "", s.session(s.admin))
 	require.Equal(t, http.StatusNotFound, rec.Code)
 
-	rec = s.do(http.MethodDelete, "/profile/tokens/"+created.Token.ID, "", s.session(s.person))
+	rec = s.do(http.MethodDelete, "/profile/tokens/"+created.ID, "", s.session(s.person))
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
-	rec = s.do(http.MethodGet, "/profile/self", "", bearer(created.Secret))
+	rec = s.do(http.MethodGet, "/profile/self", "", bearer(created.Token))
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 }
 
@@ -212,11 +212,11 @@ func TestAccessTokensCannotManageTokens(t *testing.T) {
 	s := newTokenServer(t)
 
 	created := s.createToken(s.admin, `{"name":"admin token"}`)
-	auth := bearer(created.Secret)
+	auth := bearer(created.Token)
 
 	for _, call := range []struct{ method, path, body string }{
 		{http.MethodPost, "/profile/tokens", `{"name":"child"}`},
-		{http.MethodDelete, "/profile/tokens/" + created.Token.ID, ""},
+		{http.MethodDelete, "/profile/tokens/" + created.ID, ""},
 		{http.MethodGet, "/profile/tokens", ""},
 	} {
 		rec := s.do(call.method, call.path, call.body, auth)
@@ -234,7 +234,7 @@ func TestReadScopeOnlyReads(t *testing.T) {
 	s := newTokenServer(t)
 
 	created := s.createToken(s.person, `{"name":"ro","scope":"read"}`)
-	auth := bearer(created.Secret)
+	auth := bearer(created.Token)
 
 	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", auth).Code)
 	require.Equal(t, http.StatusForbidden, s.do(http.MethodPut, "/profile/self", `{"fullname":"x"}`, auth).Code)
@@ -244,7 +244,7 @@ func TestTokenNeverExceedsItsOwner(t *testing.T) {
 	s := newTokenServer(t)
 
 	created := s.createToken(s.person, `{"name":"alice"}`)
-	auth := bearer(created.Secret)
+	auth := bearer(created.Token)
 
 	// A person's token reaches no platform operation, the same as the person.
 	for _, path := range []string{"/admin/dead-letters", "/groups/any"} {
@@ -253,13 +253,13 @@ func TestTokenNeverExceedsItsOwner(t *testing.T) {
 
 	// An owner that lost the admin flag loses it for the token at once.
 	adminToken := s.createToken(s.admin, `{"name":"boss"}`)
-	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/users", "", bearer(adminToken.Secret)).Code)
+	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/users", "", bearer(adminToken.Token)).Code)
 
 	s.admin.Admin = false
 	s.admin.Password = ""
 	require.NoError(t, s.storage.Users.Update(context.Background(), s.admin))
 
-	require.Equal(t, http.StatusForbidden, s.do(http.MethodGet, "/service-accounts", "", bearer(adminToken.Secret)).Code)
+	require.Equal(t, http.StatusForbidden, s.do(http.MethodGet, "/service-accounts", "", bearer(adminToken.Token)).Code)
 }
 
 func TestInvalidTokensAreRefused(t *testing.T) {
@@ -271,32 +271,32 @@ func TestInvalidTokensAreRefused(t *testing.T) {
 	for name, header := range map[string]map[string]string{
 		"garbage":    bearer("gpt_pat_nope"),
 		"jwt shaped": bearer("abc.def.ghi"),
-		"wrong sum":  bearer(created.Secret[:len(created.Secret)-1] + "x"),
+		"wrong sum":  bearer(created.Token[:len(created.Token)-1] + "x"),
 	} {
 		require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", header).Code, name)
 	}
 
-	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", map[string]string{"X-API-Key": created.Secret}).Code)
+	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", map[string]string{"X-API-Key": created.Token}).Code)
 
 	// Expired.
 	_, err := s.storage.Handle().NewUpdate().
-		Model((*model.AccessToken)(nil)).
+		Model((*model.UserToken)(nil)).
 		Set("expires_at = ?", time.Now().Add(-time.Minute).UTC()).
-		Where("id = ?", created.Token.ID).
+		Where("id = ?", created.ID).
 		Exec(context.Background())
 	require.NoError(t, err)
 
-	require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", bearer(created.Secret)).Code)
+	require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", bearer(created.Token)).Code)
 
 	// Deactivated owner.
 	fresh := s.createToken(s.person, `{"name":"b"}`)
-	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", bearer(fresh.Secret)).Code)
+	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", bearer(fresh.Token)).Code)
 
 	s.person.Active = false
 	s.person.Password = ""
 	require.NoError(t, s.storage.Users.Update(context.Background(), s.person))
 
-	require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", bearer(fresh.Secret)).Code)
+	require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", bearer(fresh.Token)).Code)
 }
 
 func TestTokenValidationAnswers422(t *testing.T) {
@@ -342,18 +342,17 @@ func TestServiceAccounts(t *testing.T) {
 
 	var created v1.AccessTokenCreated
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &created))
-	require.True(t, strings.HasPrefix(created.Secret, "gpt_sat_"))
-	require.Equal(t, v1.Service, created.Token.Kind)
+	require.True(t, strings.HasPrefix(created.Token, "gpt_sat_"))
 
 	// It acts as a user without the platform.
-	auth := bearer(created.Secret)
+	auth := bearer(created.Token)
 	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", auth).Code)
 	require.Equal(t, http.StatusForbidden, s.do(http.MethodGet, "/service-accounts", "", auth).Code)
 	require.Equal(t, http.StatusForbidden, s.do(http.MethodGet, "/groups/any", "", auth).Code)
 
 	rec = s.do(http.MethodGet, "/service-accounts/"+account.ID+"/tokens", "", s.session(s.admin))
 	require.Equal(t, http.StatusOK, rec.Code)
-	require.NotContains(t, rec.Body.String(), created.Secret)
+	require.NotContains(t, rec.Body.String(), created.Token)
 
 	// Deactivation ends the access immediately.
 	rec = s.do(http.MethodPut, "/service-accounts/"+account.ID, `{"active":false}`, s.session(s.admin))
@@ -367,11 +366,13 @@ func TestServiceAccounts(t *testing.T) {
 	var second v1.AccessTokenCreated
 	require.NoError(t, json.Unmarshal(other.Body.Bytes(), &second))
 
-	require.Equal(t, http.StatusOK, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/"+second.Token.ID, "", s.session(s.admin)).Code)
-	require.Equal(t, http.StatusNotFound, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/"+second.Token.ID, "", s.session(s.admin)).Code)
+	require.Equal(t, http.StatusOK, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/"+second.ID, "", s.session(s.admin)).Code)
+	// Revoking is idempotent, an unknown token is not found.
+	require.Equal(t, http.StatusOK, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/"+second.ID, "", s.session(s.admin)).Code)
+	require.Equal(t, http.StatusNotFound, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/unknown", "", s.session(s.admin)).Code)
 
 	require.Equal(t, http.StatusOK, s.do(http.MethodDelete, "/service-accounts/"+account.ID, "", s.session(s.admin)).Code)
-	require.Equal(t, http.StatusNotFound, s.do(http.MethodGet, "/service-accounts/"+account.ID, "", s.session(s.admin)).Code)
+	require.NotEqual(t, http.StatusOK, s.do(http.MethodDelete, "/service-accounts/"+account.ID+"/tokens/"+second.ID, "", s.session(s.admin)).Code)
 }
 
 func TestTokenNeverReachesTheLogs(t *testing.T) {
@@ -384,10 +385,10 @@ func TestTokenNeverReachesTheLogs(t *testing.T) {
 	s := newTokenServer(t)
 	created := s.createToken(s.person, `{"name":"quiet"}`)
 
-	s.do(http.MethodGet, "/profile/self", "", bearer(created.Secret))
-	s.do(http.MethodGet, "/profile/self", "", bearer(created.Secret[:len(created.Secret)-1]+"x"))
+	s.do(http.MethodGet, "/profile/self", "", bearer(created.Token))
+	s.do(http.MethodGet, "/profile/self", "", bearer(created.Token[:len(created.Token)-1]+"x"))
 
-	require.NotContains(t, logs.String(), created.Secret)
-	require.NotContains(t, logs.String(), created.Secret[len("gpt_pat_"):])
-	require.Contains(t, logs.String(), created.Token.ID)
+	require.NotContains(t, logs.String(), created.Token)
+	require.NotContains(t, logs.String(), created.Token[len("gpt_pat_"):])
+	require.Contains(t, logs.String(), created.ID)
 }

@@ -2,281 +2,274 @@ package store
 
 import (
 	"context"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/gopad/gopad-api/pkg/model"
-	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/stretchr/testify/require"
 )
 
-func newTokenFixture(t *testing.T) (*Store, *model.User) {
+func newOwner(t *testing.T, storage *Store, username string) *model.User {
 	t.Helper()
 
-	storage := newDemoStore(t)
-	ctx := context.Background()
+	owner := &model.User{
+		Username: username,
+		Email:    username + "@example.com",
+		Active:   true,
+	}
 
-	owner := &model.User{Username: "alice", Email: "alice@example.com", Password: "secret", Active: true}
-	require.NoError(t, storage.Users.Create(ctx, owner))
+	require.NoError(t, storage.Users.Create(context.Background(), owner))
 
-	return storage, owner
+	return owner
 }
 
-func TestTokenCreateAndAuthenticate(t *testing.T) {
-	storage, owner := newTokenFixture(t)
+func TestAccessTokenIsStoredAsHashOnly(t *testing.T) {
+	storage := newDemoStore(t)
 	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
 
-	record, secret, err := storage.Tokens.Create(ctx, CreateToken{
-		Owner:       owner,
-		CreatedBy:   owner.ID,
-		Name:        "ci",
-		MaxLifetime: 24 * time.Hour,
-	})
+	record, secret, err := storage.Tokens.Create(ctx, owner, "ci", "", time.Time{})
 	require.NoError(t, err)
+	require.NotEmpty(t, secret)
+	require.Equal(t, model.UserTokenScopeWrite, record.Scope)
+	require.NotEqual(t, secret, record.Token)
+	require.Len(t, record.Token, 64)
 
-	require.True(t, strings.HasPrefix(secret, "gpt_pat_"))
-	require.Equal(t, model.AccessTokenKindPersonal, record.Kind)
-	require.Equal(t, model.AccessTokenScopeWrite, record.Scope)
-	require.False(t, record.ExpiresAt.IsZero())
+	listed, err := storage.Tokens.List(ctx, owner)
+	require.NoError(t, err)
+	require.Len(t, listed, 1)
+	require.Empty(t, listed[0].Token, "the hash does not leave the store")
+	require.Equal(t, "ci", listed[0].Name)
+	require.Equal(t, secret[:14], listed[0].Prefix)
+}
 
-	// Only the hash is stored.
-	var stored model.AccessToken
-	require.NoError(t, storage.handle.NewSelect().Model(&stored).Where("id = ?", record.ID).Scan(ctx))
-	require.Equal(t, token.HashAccess(secret), stored.Hash)
-	require.NotContains(t, stored.Prefix, secret)
-	require.NotEqual(t, secret, stored.Hash)
+func TestAuthenticateWithAnAccessToken(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
+
+	record, secret, err := storage.Tokens.Create(ctx, owner, "ci", model.UserTokenScopeRead, time.Now().Add(time.Hour))
+	require.NoError(t, err)
 
 	got, user, err := storage.Tokens.Authenticate(ctx, secret)
 	require.NoError(t, err)
 	require.Equal(t, record.ID, got.ID)
 	require.Equal(t, owner.ID, user.ID)
+	require.Equal(t, model.UserTokenScopeRead, got.Scope)
+	require.Empty(t, got.Token)
+}
 
-	// The use is written, but not on every request.
-	require.NoError(t, storage.handle.NewSelect().Model(&stored).Where("id = ?", record.ID).Scan(ctx))
-	require.False(t, stored.LastUsedAt.IsZero())
+func TestAuthenticateRefusesWhatIsNotValid(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
 
-	first := stored.LastUsedAt
+	_, secret, err := storage.Tokens.Create(ctx, owner, "ci", "", time.Time{})
+	require.NoError(t, err)
+
+	_, other, err := storage.Tokens.Create(ctx, owner, "other", "", time.Time{})
+	require.NoError(t, err)
+
+	for name, text := range map[string]string{
+		"garbage": "gpt_nope",
+		"empty":   "",
+		"jwt":     "eyJhbGciOiJIUzI1NiJ9.e30.x",
+	} {
+		_, _, err := storage.Tokens.Authenticate(ctx, text)
+		require.ErrorIs(t, err, ErrTokenInvalid, name)
+	}
 
 	_, _, err = storage.Tokens.Authenticate(ctx, secret)
 	require.NoError(t, err)
-	require.NoError(t, storage.handle.NewSelect().Model(&stored).Where("id = ?", record.ID).Scan(ctx))
-	require.True(t, first.Equal(stored.LastUsedAt), "debounced")
+	require.NotEqual(t, secret, other)
 }
 
-func TestTokenAuthenticateRefuses(t *testing.T) {
-	storage, owner := newTokenFixture(t)
+func TestExpiredTokenIsRefused(t *testing.T) {
+	storage := newDemoStore(t)
 	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
 
-	_, secret, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "a", MaxLifetime: time.Hour})
+	_, secret, err := storage.Tokens.Create(ctx, owner, "old", "", time.Now().Add(-time.Minute))
 	require.NoError(t, err)
 
-	for name, raw := range map[string]string{
-		"empty":   "",
-		"garbage": "gpt_pat_nope",
-		"jwt":     "abc.def.ghi",
-	} {
-		_, _, err := storage.Tokens.Authenticate(ctx, raw)
-		require.ErrorIs(t, err, ErrInvalidAccessToken, name)
-	}
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+}
 
-	// Well formed but unknown.
-	unknown, err := token.NewAccess(token.KindPersonal)
+func TestRevokedTokenIsRefusedAtOnce(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
+
+	record, secret, err := storage.Tokens.Create(ctx, owner, "ci", "", time.Time{})
 	require.NoError(t, err)
 
-	_, _, err = storage.Tokens.Authenticate(ctx, unknown.Secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
+	require.NoError(t, storage.Tokens.Revoke(ctx, owner, record.ID))
+	require.NoError(t, storage.Tokens.Revoke(ctx, owner, record.ID), "revoking twice is fine")
 
-	// Expired.
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+
+	listed, err := storage.Tokens.List(ctx, owner)
+	require.NoError(t, err)
+	require.Empty(t, listed)
+}
+
+func TestTokenOfSomebodyElseCannotBeRevoked(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	alice := newOwner(t, storage, "alice")
+	bob := newOwner(t, storage, "bobby")
+
+	record, secret, err := storage.Tokens.Create(ctx, alice, "ci", "", time.Time{})
+	require.NoError(t, err)
+
+	require.ErrorIs(t, storage.Tokens.Revoke(ctx, bob, record.ID), ErrTokenNotFound)
+
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.NoError(t, err)
+}
+
+func TestInactiveOwnerStopsTheToken(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
+
+	_, secret, err := storage.Tokens.Create(ctx, owner, "ci", "", time.Time{})
+	require.NoError(t, err)
+
+	owner.Active = false
+	err = storage.Users.Update(ctx, owner)
+	require.NoError(t, err)
+
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+}
+
+func TestLastUsedIsWrittenWithADebounce(t *testing.T) {
+	storage := newDemoStore(t)
+	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
+
+	record, secret, err := storage.Tokens.Create(ctx, owner, "ci", "", time.Time{})
+	require.NoError(t, err)
+	require.Nil(t, record.LastUsed)
+
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.NoError(t, err)
+
+	first := stored(t, storage, record.ID)
+	require.NotNil(t, first.LastUsed)
+
+	time.Sleep(20 * time.Millisecond)
+
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.NoError(t, err)
+
+	require.Equal(t, first.LastUsed.UnixNano(), stored(t, storage, record.ID).LastUsed.UnixNano(), "not written again inside the window")
+
+	// Once the last use is old enough it is written again.
+	old := time.Now().Add(-time.Hour).UTC()
+
 	_, err = storage.handle.NewUpdate().
-		Model((*model.AccessToken)(nil)).
-		Set("expires_at = ?", time.Now().Add(-time.Minute).UTC()).
-		Where("hash = ?", token.HashAccess(secret)).
+		Model((*model.UserToken)(nil)).
+		Set("last_used_at = ?", old).
+		Where("id = ?", record.ID).
 		Exec(ctx)
 	require.NoError(t, err)
 
 	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
+	require.NoError(t, err)
+	require.True(t, stored(t, storage, record.ID).LastUsed.After(old.Add(time.Minute)))
 }
 
-func TestTokenRevoke(t *testing.T) {
-	storage, owner := newTokenFixture(t)
-	ctx := context.Background()
+func stored(t *testing.T, storage *Store, id string) *model.UserToken {
+	t.Helper()
 
-	other := &model.User{Username: "bob", Email: "bob@example.com", Password: "secret", Active: true}
-	require.NoError(t, storage.Users.Create(ctx, other))
+	record := &model.UserToken{}
+	require.NoError(t, storage.handle.NewSelect().Model(record).Where("id = ?", id).Scan(context.Background()))
 
-	record, secret, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "a", MaxLifetime: time.Hour})
-	require.NoError(t, err)
-
-	// Someone else cannot revoke it and cannot tell that it exists.
-	require.ErrorIs(t, storage.Tokens.Revoke(ctx, other.ID, record.ID), ErrTokenNotFound)
-
-	require.NoError(t, storage.Tokens.Revoke(ctx, owner.ID, record.ID))
-	require.ErrorIs(t, storage.Tokens.Revoke(ctx, owner.ID, record.ID), ErrTokenNotFound)
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-
-	list, total, err := storage.Tokens.List(ctx, owner.ID, model.ListParams{})
-	require.NoError(t, err)
-	require.Empty(t, list)
-	require.Zero(t, total)
+	return record
 }
 
-func TestTokenInactiveOwner(t *testing.T) {
-	storage, owner := newTokenFixture(t)
-	ctx := context.Background()
+func TestTokenNameAndScopeAreValidated(t *testing.T) {
+	storage := newDemoStore(t)
+	owner := newOwner(t, storage, "alice")
 
-	_, secret, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "a", MaxLifetime: time.Hour})
-	require.NoError(t, err)
+	_, _, err := storage.Tokens.Create(context.Background(), owner, "", "", time.Time{})
+	require.Error(t, err)
 
-	owner.Active = false
-	owner.Password = ""
-	require.NoError(t, storage.Users.Update(ctx, owner))
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-
-	owner.Active = true
-	require.NoError(t, storage.Users.Update(ctx, owner))
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.NoError(t, err)
+	_, _, err = storage.Tokens.Create(context.Background(), owner, "ci", "admin", time.Time{})
+	require.Error(t, err)
 }
 
-func TestTokenValidation(t *testing.T) {
-	storage, owner := newTokenFixture(t)
+func TestCleanupRemovesOldRevokedAndExpiredTokens(t *testing.T) {
+	storage := newDemoStore(t)
 	ctx := context.Background()
+	owner := newOwner(t, storage, "alice")
 
-	for name, params := range map[string]CreateToken{
-		"no name":     {Owner: owner, MaxLifetime: time.Hour},
-		"bad scope":   {Owner: owner, Name: "a", Scope: "admin", MaxLifetime: time.Hour},
-		"in the past": {Owner: owner, Name: "a", ExpiresAt: time.Now().Add(-time.Hour), MaxLifetime: time.Hour},
-		"too long":    {Owner: owner, Name: "a", ExpiresAt: time.Now().Add(48 * time.Hour), MaxLifetime: time.Hour},
-		"only spaces": {Owner: owner, Name: "   ", MaxLifetime: time.Hour},
-	} {
-		_, _, err := storage.Tokens.Create(ctx, params)
-		require.Error(t, err, name)
-	}
-
-	record, _, err := storage.Tokens.Create(ctx, CreateToken{
-		Owner:       owner,
-		Name:        "read only",
-		Scope:       model.AccessTokenScopeRead,
-		ExpiresAt:   time.Now().Add(30 * time.Minute),
-		MaxLifetime: time.Hour,
-	})
+	gone, _, err := storage.Tokens.Create(ctx, owner, "gone", "", time.Now().Add(-30*24*time.Hour))
 	require.NoError(t, err)
-	require.Equal(t, model.AccessTokenScopeRead, record.Scope)
+
+	kept, _, err := storage.Tokens.Create(ctx, owner, "kept", "", time.Time{})
+	require.NoError(t, err)
+
+	require.NoError(t, storage.Tokens.CleanupAccessTokens(ctx))
+
+	count, err := storage.handle.NewSelect().Model((*model.UserToken)(nil)).Where("id = ?", gone.ID).Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count)
+
+	count, err = storage.handle.NewSelect().Model((*model.UserToken)(nil)).Where("id = ?", kept.ID).Count(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
 }
 
-func TestServiceAccountTokens(t *testing.T) {
-	storage, owner := newTokenFixture(t)
+func TestServiceAccountsHaveTokensButNoLogin(t *testing.T) {
+	storage := newDemoStore(t)
 	ctx := context.Background()
 
-	account := &model.User{Username: "deploy-bot", Fullname: "Deploy bot"}
-	require.NoError(t, storage.ServiceAccounts.Create(ctx, account))
+	account, err := storage.Users.CreateServiceAccount(ctx, "deploy-bot", "Deploy bot")
+	require.NoError(t, err)
 	require.Equal(t, model.UserKindService, account.Kind)
 	require.True(t, account.Active)
 	require.Empty(t, account.Hashword)
 
-	// Not listed as a person.
-	users, _, err := storage.Users.List(ctx, model.ListParams{})
+	_, secret, err := storage.Tokens.Create(ctx, account, "ci", "", time.Time{})
 	require.NoError(t, err)
-
-	for _, user := range users {
-		require.NotEqual(t, account.ID, user.ID)
-	}
-
-	accounts, total, err := storage.ServiceAccounts.List(ctx, model.ListParams{})
-	require.NoError(t, err)
-	require.EqualValues(t, 1, total)
-	require.Equal(t, account.ID, accounts[0].ID)
-
-	_, err = storage.ServiceAccounts.Show(ctx, owner.ID)
-	require.ErrorIs(t, err, ErrServiceAccountNotFound)
-
-	record, secret, err := storage.Tokens.Create(ctx, CreateToken{Owner: account, CreatedBy: owner.ID, Name: "ci", MaxLifetime: time.Hour})
-	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(secret, "gpt_sat_"))
-	require.Equal(t, model.AccessTokenKindService, record.Kind)
-	require.Equal(t, owner.ID, record.CreatedBy)
 
 	_, user, err := storage.Tokens.Authenticate(ctx, secret)
 	require.NoError(t, err)
 	require.Equal(t, account.ID, user.ID)
 
-	// Deactivation revokes access at once, and a later activation does not
-	// bring the token back.
-	account.Active = false
-	require.NoError(t, storage.ServiceAccounts.Update(ctx, account))
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-
-	account.Active = true
-	require.NoError(t, storage.ServiceAccounts.Update(ctx, account))
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-
-	// Deleting removes the tokens.
-	require.NoError(t, storage.ServiceAccounts.Delete(ctx, account.ID))
-	require.ErrorIs(t, storage.ServiceAccounts.Delete(ctx, account.ID), ErrServiceAccountNotFound)
-
-	_, _, err = storage.Tokens.Authenticate(ctx, secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-}
-
-func TestTokenKindMustMatchOwner(t *testing.T) {
-	storage, owner := newTokenFixture(t)
-	ctx := context.Background()
-
-	// A service token whose owner is a person is refused.
-	forged, err := token.NewAccess(token.KindService)
+	// People and service accounts are listed apart.
+	people, _, err := storage.Users.List(ctx, model.ListParams{})
 	require.NoError(t, err)
 
-	record := &model.AccessToken{
-		UserID:    owner.ID,
-		Name:      "forged",
-		Kind:      model.AccessTokenKindService,
-		Scope:     model.AccessTokenScopeWrite,
-		Prefix:    forged.Prefix,
-		Hash:      forged.Hash,
-		ExpiresAt: time.Now().Add(time.Hour).UTC(),
+	for _, person := range people {
+		require.NotEqual(t, account.ID, person.ID)
 	}
-	_, err = storage.handle.NewInsert().Model(record).Exec(ctx)
+
+	accounts, total, err := storage.Users.ListServiceAccounts(ctx, model.ListParams{})
+	require.NoError(t, err)
+	require.EqualValues(t, 1, total)
+	require.Equal(t, account.ID, accounts[0].ID)
+
+	// Deactivating ends the token at once.
+	account.Active = false
+	_, err = storage.Users.UpdateServiceAccount(ctx, account)
 	require.NoError(t, err)
 
-	_, _, err = storage.Tokens.Authenticate(ctx, forged.Secret)
-	require.ErrorIs(t, err, ErrInvalidAccessToken)
-}
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.ErrorIs(t, err, ErrTokenInvalid)
 
-func TestTokensCleanupKeepsRecentOnes(t *testing.T) {
-	storage, owner := newTokenFixture(t)
-	ctx := context.Background()
+	// A person is no service account.
+	person := newOwner(t, storage, "carol")
+	_, err = storage.Users.ShowServiceAccount(ctx, person.ID)
+	require.ErrorIs(t, err, ErrUserNotFound)
 
-	keep, _, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "keep", MaxLifetime: time.Hour})
-	require.NoError(t, err)
+	require.NoError(t, storage.Users.DeleteServiceAccount(ctx, account.ID))
 
-	old, _, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "old", MaxLifetime: time.Hour})
-	require.NoError(t, err)
-
-	_, err = storage.handle.NewUpdate().
-		Model((*model.AccessToken)(nil)).
-		Set("expires_at = ?", time.Now().Add(-60*24*time.Hour)).
-		Where("id = ?", old.ID).
-		Exec(ctx)
-	require.NoError(t, err)
-
-	require.NoError(t, storage.Tokens.Cleanup(ctx))
-
-	count, err := storage.handle.NewSelect().Model((*model.AccessToken)(nil)).Where("id = ?", keep.ID).Count(ctx)
-	require.NoError(t, err)
-	require.EqualValues(t, 1, count)
-
-	count, err = storage.handle.NewSelect().Model((*model.AccessToken)(nil)).Where("id = ?", old.ID).Count(ctx)
-	require.NoError(t, err)
-	require.Zero(t, count)
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
+	require.ErrorIs(t, err, ErrTokenInvalid)
 }

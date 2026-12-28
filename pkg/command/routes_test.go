@@ -3,52 +3,52 @@ package command
 import (
 	"bytes"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	v1 "github.com/gopad/gopad-api/pkg/api/v1"
 	"github.com/stretchr/testify/require"
 )
 
-func TestPrintRoutesTable(t *testing.T) {
-	var out bytes.Buffer
-
-	require.NoError(t, printRoutes(&out, "table"))
-
-	text := out.String()
-	require.Contains(t, text, "METHOD")
-	require.Regexp(t, `GET\s+/auth/config\s+ShowAuthConfig\s+public`, text)
-	require.Regexp(t, `GET\s+/groups\s+ListGroups\s+authenticated \(list group\)`, text)
-	require.Regexp(t, `DELETE\s+/groups/\{group_id\}\s+DeleteGroup\s+admin platform:gopad`, text)
-}
-
-func TestPrintRoutesJSON(t *testing.T) {
-	var out bytes.Buffer
-
-	require.NoError(t, printRoutes(&out, "json"))
-
-	var rows []route
-	require.NoError(t, json.Unmarshal(out.Bytes(), &rows))
+func contractOperations(t *testing.T) v1.Operations {
+	t.Helper()
 
 	spec, err := v1.GetSpec()
 	require.NoError(t, err)
 
-	count := 0
+	operations, err := v1.LoadOperations(spec)
+	require.NoError(t, err)
 
-	for _, item := range spec.Paths.Map() {
-		count += len(item.Operations())
-	}
-
-	require.Len(t, rows, count)
-
-	for i := 1; i < len(rows); i++ {
-		require.LessOrEqual(t, rows[i-1].Path, rows[i].Path, "rows are sorted by path")
-	}
+	return operations
 }
 
-func TestPrintRoutesUnknownFormat(t *testing.T) {
-	err := printRoutes(&bytes.Buffer{}, "yaml")
+func TestPrintRoutesTable(t *testing.T) {
+	var out bytes.Buffer
 
-	require.Error(t, err)
-	require.True(t, strings.Contains(err.Error(), "unknown format"))
+	require.NoError(t, printRoutes(&out, contractOperations(t), "/api/v1", "table"))
+
+	text := out.String()
+	require.Contains(t, text, "METHOD")
+	require.Contains(t, text, "/api/v1/groups/{group_id}")
+	require.Contains(t, text, "ShowGroup")
+	require.Contains(t, text, "ShowAuthConfig")
+	require.Contains(t, text, "public")
+	require.Contains(t, text, "admin platform:gopad")
+}
+
+func TestPrintRoutesJSONCoversTheContract(t *testing.T) {
+	operations := contractOperations(t)
+
+	var out bytes.Buffer
+
+	require.NoError(t, printRoutes(&out, operations, "/gopad/api/v1", "json"))
+
+	var routes []map[string]any
+	require.NoError(t, json.Unmarshal(out.Bytes(), &routes))
+	require.Len(t, routes, len(operations))
+	require.NotEmpty(t, routes[0]["authentication"])
+	require.Contains(t, routes[0]["path"], "/gopad/api/v1/")
+}
+
+func TestPrintRoutesRefusesUnknownFormat(t *testing.T) {
+	require.Error(t, printRoutes(&bytes.Buffer{}, contractOperations(t), "/api/v1", "yaml"))
 }

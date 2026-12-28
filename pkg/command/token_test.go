@@ -3,31 +3,31 @@ package command
 import (
 	"bytes"
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gopad/gopad-api/pkg/authz"
 	"github.com/gopad/gopad-api/pkg/config"
-	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/model"
-	"github.com/gopad/gopad-api/pkg/router"
 	"github.com/gopad/gopad-api/pkg/store"
-	"github.com/gopad/gopad-api/pkg/upload"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 )
 
-func tokenFixture(t *testing.T) (*store.Store, *config.Config, http.Handler) {
+func tokenStore(t *testing.T) *store.Store {
 	t.Helper()
 
 	dir := t.TempDir()
-	conf := config.Defaults()
-	conf.Upload.Path = filepath.Join(dir, "uploads")
 
-	uploads, err := upload.NewFileUpload(conf.Upload)
+	checker, err := authz.New(config.Authz{
+		Driver:  "sqlite3",
+		Name:    filepath.Join(dir, "authz.sqlite3"),
+		Options: map[string]string{"_pragma": "journal_mode(DELETE)"},
+	})
 	require.NoError(t, err)
+	t.Cleanup(func() { _ = checker.Close() })
 
 	storage, err := store.NewStore(
 		config.Database{
@@ -37,8 +37,8 @@ func tokenFixture(t *testing.T) (*store.Store, *config.Config, http.Handler) {
 		},
 		config.Scim{},
 		config.Encrypt{Passphrase: "0123456789abcdef0123456789abcdef"},
-		uploads,
 		nil,
+		checker,
 	)
 	require.NoError(t, err)
 
@@ -49,90 +49,78 @@ func tokenFixture(t *testing.T) (*store.Store, *config.Config, http.Handler) {
 	_, err = storage.Migrate(context.Background())
 	require.NoError(t, err)
 
-	admin := &model.User{Username: conf.Admin.Username, Email: "admin@example.com", Password: "secret", Active: true, Admin: true}
-	require.NoError(t, storage.Users.Create(context.Background(), admin))
-
-	handler, err := router.Server(conf, metrics.New(metrics.WithNamespace("test")), nil, nil, nil, uploads, storage, nil)
-	require.NoError(t, err)
-
-	return storage, conf, handler
+	return storage
 }
 
-func call(handler http.Handler, secret, path string) int {
-	req := httptest.NewRequest(http.MethodGet, "/api/v1"+path, nil)
-	req.Header.Set("Authorization", "Bearer "+secret)
+func ownerCommand(t *testing.T, args ...string) *cobra.Command {
+	t.Helper()
 
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
+	cmd := &cobra.Command{Use: "x"}
+	cmd.Flags().String("user", "", "")
+	require.NoError(t, cmd.ParseFlags(args))
 
-	return rec.Code
+	return cmd
 }
 
-func TestTokenCreateAuthenticatesAgainstTheRouter(t *testing.T) {
-	storage, conf, handler := tokenFixture(t)
+func TestIssuedTokenAuthenticatesAndObeysTheCap(t *testing.T) {
 	ctx := context.Background()
+	storage := tokenStore(t)
 
-	// The bootstrap admin is the default owner, and the token acts as it.
-	secret, err := createAccessToken(ctx, storage, conf, "", "terraform", "", 0)
+	require.NoError(t, storage.Admin("root", "root@example.com"))
+
+	previous := cfg
+	cfg = config.Defaults()
+	cfg.Admin.Username = "root"
+	cfg.Auth.Token.MaxLifetime = time.Hour
+	t.Cleanup(func() { cfg = previous })
+
+	// Without a user the bootstrap admin owns the token.
+	owner, err := tokenOwner(ctx, storage, ownerCommand(t))
 	require.NoError(t, err)
-	require.True(t, strings.HasPrefix(secret, "gpt_"))
-	require.Equal(t, http.StatusOK, call(handler, secret, "/users"))
-	require.Equal(t, http.StatusOK, call(handler, secret, "/profile/self"))
+	require.Equal(t, "root", owner.Username)
 
-	// Not a session operation.
-	require.Equal(t, http.StatusForbidden, call(handler, secret, "/profile/tokens"))
-
-	// The read scope is kept.
-	reader, err := createAccessToken(ctx, storage, conf, "admin", "ro", "read", time.Hour)
+	secret, err := issueToken(ctx, storage, cfg, owner, "pat", "terraform", "", 0)
 	require.NoError(t, err)
-	require.Equal(t, http.StatusOK, call(handler, reader, "/users"))
+	require.True(t, strings.HasPrefix(secret, "gpt_pat_"))
 
-	// It lists without a secret and revokes at once.
-	var out bytes.Buffer
-	require.NoError(t, listAccessTokens(ctx, storage, conf, "", &out))
-	require.Contains(t, out.String(), "terraform")
-	require.NotContains(t, out.String(), secret)
+	record, user, err := storage.Tokens.Authenticate(ctx, secret)
+	require.NoError(t, err)
+	require.Equal(t, "root", user.Username)
+	require.Equal(t, model.UserTokenScopeWrite, record.Scope)
+	require.WithinDuration(t, time.Now().Add(time.Hour), *record.ExpiresAt, time.Minute, "the default is the cap")
 
-	owner, err := storage.Users.Show(ctx, conf.Admin.Username)
+	_, err = issueToken(ctx, storage, cfg, owner, "pat", "long", "", 2*time.Hour)
+	require.ErrorContains(t, err, "longest lifetime")
+
+	_, err = issueToken(ctx, storage, cfg, owner, "sat", "kind", "", 0)
+	require.ErrorContains(t, err, "unsupported token kind")
+
+	_, err = issueToken(ctx, storage, cfg, owner, "pat", "bad", "admin", 0)
+	require.Error(t, err)
+
+	reader, err := issueToken(ctx, storage, cfg, owner, "pat", "ro", model.UserTokenScopeRead, time.Minute)
 	require.NoError(t, err)
 
-	records, _, err := storage.Tokens.List(ctx, owner.ID, model.ListParams{})
+	_, readRecord, err := storage.Tokens.Authenticate(ctx, reader)
+	require.NoError(t, err)
+	require.NotNil(t, readRecord)
+
+	// List shows the tokens without secrets, revoke ends one.
+	records, err := storage.Tokens.List(ctx, owner)
 	require.NoError(t, err)
 	require.Len(t, records, 2)
 
-	for _, record := range records {
-		if record.Name == "terraform" {
-			require.NoError(t, revokeAccessToken(ctx, storage, conf, "", record.ID))
-		}
-	}
+	var out bytes.Buffer
+	printTokens(&out, records)
+	require.Contains(t, out.String(), "terraform")
+	require.NotContains(t, out.String(), secret)
 
-	require.Equal(t, http.StatusUnauthorized, call(handler, secret, "/users"))
-	require.Equal(t, http.StatusOK, call(handler, reader, "/users"))
-}
+	require.NoError(t, storage.Tokens.Revoke(ctx, owner, record.ID))
 
-func TestTokenCreateCapsTheLifetime(t *testing.T) {
-	storage, conf, _ := tokenFixture(t)
-	conf.Auth.Token.MaxLifetime = 24 * time.Hour
-
-	_, err := createAccessToken(context.Background(), storage, conf, "", "long", "write", 1000*time.Hour)
-	require.NoError(t, err)
-
-	owner, err := storage.Users.Show(context.Background(), conf.Admin.Username)
-	require.NoError(t, err)
-
-	records, _, err := storage.Tokens.List(context.Background(), owner.ID, model.ListParams{})
-	require.NoError(t, err)
-	require.Len(t, records, 1)
-	require.WithinDuration(t, time.Now().Add(24*time.Hour), records[0].ExpiresAt, time.Minute)
-}
-
-func TestTokenCreateRejectsUnknownUserAndScope(t *testing.T) {
-	storage, conf, _ := tokenFixture(t)
-	ctx := context.Background()
-
-	_, err := createAccessToken(ctx, storage, conf, "nobody", "x", "write", 0)
+	_, _, err = storage.Tokens.Authenticate(ctx, secret)
 	require.Error(t, err)
 
-	_, err = createAccessToken(ctx, storage, conf, "", "x", "admin", 0)
+	// Unknown, inactive and service users have no tokens through the command.
+	_, err = tokenOwner(ctx, storage, ownerCommand(t, "--user", "nobody"))
 	require.Error(t, err)
 }

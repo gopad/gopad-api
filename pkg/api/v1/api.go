@@ -16,13 +16,10 @@ import (
 	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/middleware/current"
 	"github.com/gopad/gopad-api/pkg/model"
-	"github.com/gopad/gopad-api/pkg/queue"
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/upload"
 	"github.com/prometheus/client_golang/prometheus"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 )
 
 //go:generate oapi-codegen --config=config.yaml ../../../openapi/v1.yaml
@@ -47,44 +44,34 @@ func New(
 	issuers []authn.Issuer,
 	uploads upload.Upload,
 	storage *store.Store,
-	broker queue.Broker,
+	jobs DeadLetterQueue,
 ) *API {
-	api := &API{
+	return &API{
 		config:   cfg,
 		registry: registry,
+		failures: authzFailures(registry),
 		identity: identity,
 		issuers:  issuers,
 		admins:   authn.AdminsFrom(cfg),
 		linked:   authn.NewCache[*model.User](5*time.Second, time.Now),
 		uploads:  uploads,
 		storage:  storage,
-		broker:   broker,
+		jobs:     jobs,
 	}
-
-	if registry != nil {
-		api.authzErrors = registry.RegisterCounter(prometheus.NewCounterVec(prometheus.CounterOpts{
-			Namespace: registry.Namespace,
-			Name:      "authz_check_errors_total",
-			Help:      "Total number of authorization checks that could not be decided, by relation.",
-		}, []string{"relation"}))
-	}
-
-	return api
 }
 
 // API provides the http.Handler for the OpenAPI implementation.
 type API struct {
 	config   *config.Config
 	registry *metrics.Metrics
+	failures *prometheus.CounterVec
 	identity *authn.Authenticator
 	issuers  []authn.Issuer
 	admins   authn.Admins
 	linked   *authn.Cache[*model.User]
 	uploads  upload.Upload
 	storage  *store.Store
-	broker   queue.Broker
-
-	authzErrors *prometheus.CounterVec
+	jobs     DeadLetterQueue
 }
 
 // RenderNotify is a helper to set a correct status for notifications.
@@ -101,9 +88,9 @@ func (a *API) RenderNotify(w http.ResponseWriter, r *http.Request, notify Notifi
 	)
 }
 
-// Authentication provides the authentication for the OpenAPI filter. Both
-// schemes carry either an access token (gpt_...) or a token of an issuer.
+// Authentication provides the authentication for the OpenAPI filter.
 func (a *API) Authentication(ctx context.Context, input *openapi3filter.AuthenticationInput) error {
+	authenticating := &model.User{}
 	scheme := input.SecuritySchemeName
 	operation := input.RequestValidationInput.Route.Operation.OperationID
 
@@ -137,37 +124,66 @@ func (a *API) Authentication(ctx context.Context, input *openapi3filter.Authenti
 		return fmt.Errorf("unknown security scheme: %s", scheme)
 	}
 
-	if token.IsAccess(credential) {
-		return a.authenticateAccessToken(ctx, input, credential)
-	}
+	accessToken := token.IsAccess(credential)
 
-	user, err := a.authenticateIssuer(ctx, credential)
+	if accessToken {
+		access, user, err := a.storage.Tokens.Authenticate(ctx, credential)
 
-	if err != nil {
+		if err != nil {
+			if !errors.Is(err, store.ErrTokenInvalid) {
+				logger.Error(
+					"Failed to authenticate access token",
+					slog.Any("error", err),
+				)
+			}
+
+			return fmt.Errorf("invalid access token")
+		}
+
+		// Only the id of the token is ever logged or traced.
 		logger.Debug(
-			"Failed to authenticate token of an issuer",
-			slog.Any("error", err),
+			"Authentication",
+			slog.String("token", access.ID),
+			slog.String("user", user.ID),
 		)
 
-		return fmt.Errorf("invalid token")
+		current.SetToken(
+			input.RequestValidationInput.Request.Context(),
+			access,
+		)
+
+		authenticating = user
+	} else {
+		user, err := a.authenticateIssuer(ctx, credential)
+
+		if err != nil {
+			logger.Debug(
+				"Failed to authenticate token of an issuer",
+				slog.Any("error", err),
+			)
+
+			return fmt.Errorf("invalid token")
+		}
+
+		authenticating = user
 	}
 
-	if !user.Active {
+	if !authenticating.Active {
 		return fmt.Errorf("the user is not active")
 	}
 
-	if user.Kind == model.UserKindService {
+	if !accessToken && authenticating.Kind == model.UserKindService {
 		return fmt.Errorf("service accounts authenticate with access tokens only")
 	}
 
 	logger.Debug(
 		"Authenticated",
-		slog.String("user", user.Username),
+		slog.String("user", authenticating.Username),
 	)
 
 	current.SetUser(
 		input.RequestValidationInput.Request.Context(),
-		user,
+		authenticating,
 	)
 
 	return nil
@@ -226,42 +242,4 @@ func (a *API) authenticateIssuer(ctx context.Context, raw string) (*model.User, 
 	a.linked.Set(key, user, time.Time{})
 
 	return user, nil
-}
-
-// authenticateAccessToken authenticates a request with an access token. The
-// request acts as the owner of the token, and neither the token nor the reason
-// of a refusal ever reaches a log, a trace or the answer: the token id is the
-// key to follow a token by.
-func (a *API) authenticateAccessToken(ctx context.Context, input *openapi3filter.AuthenticationInput, raw string) error {
-	request := input.RequestValidationInput.Request
-
-	record, owner, err := a.storage.Tokens.Authenticate(ctx, raw)
-
-	if err != nil {
-		if !errors.Is(err, store.ErrInvalidAccessToken) {
-			slog.Error(
-				"Failed to authenticate access token",
-				slog.Any("error", err),
-				slog.String("operation", input.RequestValidationInput.Route.Operation.OperationID),
-			)
-		}
-
-		return fmt.Errorf("invalid access token")
-	}
-
-	trace.SpanFromContext(request.Context()).SetAttributes(
-		attribute.String("auth.token_id", record.ID),
-		attribute.String("enduser.id", owner.ID),
-	)
-
-	slog.Debug(
-		"Authenticated by access token",
-		slog.String("token", record.ID),
-		slog.String("operation", input.RequestValidationInput.Route.Operation.OperationID),
-	)
-
-	current.SetUser(request.Context(), owner)
-	current.SetToken(request.Context(), record)
-
-	return nil
 }

@@ -4,155 +4,97 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"hash/crc32"
-	"math/big"
 	"strings"
 )
 
-// Access tokens are opaque credentials for scripts, CI and the CLI. They look
-// like <prefix>_<kind>_<random><checksum>: the prefix lets secret scanners
-// find a leaked one, the kind says who owns it, the checksum lets a server
-// refuse a mistyped one without a lookup. Only the SHA-256 of the whole token
-// and a short display prefix are ever stored, the token itself is shown once.
 const (
-	// AccessPrefix is the prefix of every access token.
-	AccessPrefix = "gpt"
+	// AccessPrefix starts every access token, secret scanners look for it.
+	AccessPrefix = "gpt_"
 
-	// KindPersonal is the kind of a token of a person.
-	KindPersonal = "pat"
+	// accessBody is the number of random bytes of an access token.
+	accessBody = 32
 
-	// KindService is the kind of a token of a service account.
-	KindService = "sat"
+	// AccessPersonal is the kind of a personal access token (pat) of a user.
+	AccessPersonal = "pat"
 
-	randomLength   = 32
-	checksumLength = 6
-	displayLength  = 4
+	// AccessService is the kind of a service account token (sat).
+	AccessService = "sat"
 
-	alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	// accessLength is the length of a complete token: the prefix, the kind,
+	// the base64 body and the checksum of eight hex characters.
+	accessLength = len(AccessPrefix) + 4 + 43 + 8
+
+	// accessShown is how many characters of a token are shown to identify it.
+	accessShown = len(AccessPrefix) + 4 + 6
 )
 
-var (
-	// ErrInvalidAccessToken is returned for anything that is not an access
-	// token of this format.
-	ErrInvalidAccessToken = errors.New("invalid access token")
+// ErrInvalidAccess is returned for a text that is no access token.
+var ErrInvalidAccess = errors.New("invalid access token")
 
-	// ErrUnknownKind is returned when a token is asked for with another kind
-	// than personal or service.
-	ErrUnknownKind = errors.New("unknown access token kind")
-)
-
-// Access is a freshly generated access token, Secret is shown to the person
-// once and is never kept, Hash and Prefix are what the store keeps.
-type Access struct {
-	// Secret is the whole token.
-	Secret string
-
-	// Prefix is the non-secret part that identifies the token in a list.
-	Prefix string
-
-	// Hash is the hex SHA-256 of the token.
-	Hash string
+// IsAccess reports whether the text looks like an access token by its prefix.
+func IsAccess(text string) bool {
+	return strings.HasPrefix(text, AccessPrefix)
 }
 
-// NewAccess generates an access token of the given kind.
-func NewAccess(kind string) (*Access, error) {
-	if kind != KindPersonal && kind != KindService {
-		return nil, ErrUnknownKind
-	}
-
-	random, err := randomString(randomLength)
-
-	if err != nil {
-		return nil, err
-	}
-
-	head := AccessPrefix + "_" + kind + "_" + random
-	secret := head + checksum(head)
-
-	return &Access{
-		Secret: secret,
-		Prefix: AccessPrefix + "_" + kind + "_" + random[:displayLength],
-		Hash:   HashAccess(secret),
-	}, nil
+func checksum(body string) string {
+	return fmt.Sprintf("%08x", crc32.ChecksumIEEE([]byte(body)))
 }
 
-// IsAccess reports whether a credential has the shape of an access token,
-// whatever its checksum says, so that it is not mistaken for a session token.
-func IsAccess(value string) bool {
-	return strings.HasPrefix(value, AccessPrefix+"_")
+// NewAccess generates an access token of the form gpt_<kind>_<random><checksum>
+// with the kind pat or sat. The secret is shown once, the prefix identifies the
+// token in lists and the hash is what gets stored.
+func NewAccess(kind string) (secret, prefix, hash string, err error) {
+	if kind != AccessPersonal && kind != AccessService {
+		return "", "", "", fmt.Errorf("unknown access token kind %q", kind)
+	}
+
+	random := make([]byte, accessBody)
+
+	if _, err := rand.Read(random); err != nil {
+		return "", "", "", fmt.Errorf("failed to generate access token: %w", err)
+	}
+
+	body := AccessPrefix + kind + "_" + base64.RawURLEncoding.EncodeToString(random)
+	secret = body + checksum(body)
+
+	return secret, secret[:accessShown], HashAccess(secret), nil
 }
 
-// ParseAccess checks the structure and the checksum of an access token and
-// returns its kind. It touches no storage and is the cheap first refusal of a
-// mistyped or invented token.
-func ParseAccess(value string) (string, error) {
-	parts := strings.SplitN(value, "_", 3)
-
-	if len(parts) != 3 || parts[0] != AccessPrefix {
-		return "", ErrInvalidAccessToken
+// ValidAccess checks the format and the checksum of a token without touching
+// any storage, so garbage never reaches the database.
+func ValidAccess(secret string) error {
+	if len(secret) != accessLength || !IsAccess(secret) {
+		return ErrInvalidAccess
 	}
 
-	kind, rest := parts[1], parts[2]
-
-	if kind != KindPersonal && kind != KindService {
-		return "", ErrInvalidAccessToken
+	if kind := secret[len(AccessPrefix) : len(AccessPrefix)+4]; kind != AccessPersonal+"_" && kind != AccessService+"_" {
+		return ErrInvalidAccess
 	}
 
-	if len(rest) != randomLength+checksumLength {
-		return "", ErrInvalidAccessToken
+	body := secret[:accessLength-8]
+
+	if subtle.ConstantTimeCompare([]byte(checksum(body)), []byte(secret[accessLength-8:])) != 1 {
+		return ErrInvalidAccess
 	}
 
-	head := AccessPrefix + "_" + kind + "_" + rest[:randomLength]
-
-	if subtle.ConstantTimeCompare([]byte(rest[randomLength:]), []byte(checksum(head))) != 1 {
-		return "", ErrInvalidAccessToken
-	}
-
-	return kind, nil
+	return nil
 }
 
-// HashAccess returns the hex SHA-256 of an access token.
-func HashAccess(value string) string {
-	sum := sha256.Sum256([]byte(value))
+// HashAccess returns the hex encoded sha256 of the token, the only form in
+// which it is stored. The token has 256 bits of randomness, a fast hash is
+// enough and keeps the lookup by hash possible.
+func HashAccess(secret string) string {
+	sum := sha256.Sum256([]byte(secret))
 
 	return hex.EncodeToString(sum[:])
 }
 
-// EqualHash compares two hashes in constant time.
-func EqualHash(a, b string) bool {
+// SameHash compares two hashes in constant time.
+func SameHash(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
-}
-
-// checksum is the CRC-32 of the head in base 62, always checksumLength long.
-func checksum(head string) string {
-	sum := new(big.Int).SetUint64(uint64(crc32.ChecksumIEEE([]byte(head))))
-	base := big.NewInt(int64(len(alphabet)))
-	out := make([]byte, checksumLength)
-
-	for i := checksumLength - 1; i >= 0; i-- {
-		mod := new(big.Int)
-		sum.DivMod(sum, base, mod)
-		out[i] = alphabet[mod.Int64()]
-	}
-
-	return string(out)
-}
-
-func randomString(length int) (string, error) {
-	limit := big.NewInt(int64(len(alphabet)))
-	out := make([]byte, length)
-
-	for i := range out {
-		n, err := rand.Int(rand.Reader, limit)
-
-		if err != nil {
-			return "", err
-		}
-
-		out[i] = alphabet[n.Int64()]
-	}
-
-	return string(out), nil
 }

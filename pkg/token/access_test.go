@@ -7,65 +7,72 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewAccess(t *testing.T) {
-	for _, kind := range []string{KindPersonal, KindService} {
-		access, err := NewAccess(kind)
-		require.NoError(t, err)
+func TestAccessTokenRoundTrip(t *testing.T) {
+	secret, prefix, hash, err := NewAccess(AccessPersonal)
+	require.NoError(t, err)
 
-		require.True(t, strings.HasPrefix(access.Secret, "gpt_"+kind+"_"))
-		require.Len(t, access.Secret, len("gpt_")+len(kind)+1+randomLength+checksumLength)
-		require.True(t, strings.HasPrefix(access.Secret, access.Prefix))
-		require.NotContains(t, access.Prefix, access.Secret[len(access.Secret)-checksumLength:])
-		require.Equal(t, HashAccess(access.Secret), access.Hash)
-		require.NotContains(t, access.Hash, access.Secret)
+	require.True(t, IsAccess(secret))
+	require.NoError(t, ValidAccess(secret))
+	require.True(t, strings.HasPrefix(secret, prefix))
+	require.Len(t, prefix, 14)
+	require.True(t, strings.HasPrefix(secret, "gpt_pat_"))
+	require.Equal(t, HashAccess(secret), hash)
+	require.Len(t, hash, 64)
+	require.NotContains(t, hash, secret)
+}
 
-		parsed, err := ParseAccess(access.Secret)
-		require.NoError(t, err)
-		require.Equal(t, kind, parsed)
+func TestAccessTokensAreUnique(t *testing.T) {
+	a, _, _, err := NewAccess(AccessPersonal)
+	require.NoError(t, err)
+
+	b, _, _, err := NewAccess(AccessPersonal)
+	require.NoError(t, err)
+
+	require.NotEqual(t, a, b)
+}
+
+func TestServiceAccountTokenKind(t *testing.T) {
+	secret, _, _, err := NewAccess(AccessService)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(secret, "gpt_sat_"))
+	require.NoError(t, ValidAccess(secret))
+
+	_, _, _, err = NewAccess("admin")
+	require.Error(t, err)
+
+	other := strings.Replace(secret, "gpt_sat_", "gpt_xyz_", 1)
+	require.ErrorIs(t, ValidAccess(other), ErrInvalidAccess)
+}
+
+func TestInvalidAccessTokens(t *testing.T) {
+	secret, _, _, err := NewAccess(AccessPersonal)
+	require.NoError(t, err)
+
+	flipped := secret[:len(secret)-1] + "0"
+
+	if flipped == secret {
+		flipped = secret[:len(secret)-1] + "1"
 	}
 
-	_, err := NewAccess("nope")
-	require.ErrorIs(t, err, ErrUnknownKind)
-}
-
-func TestAccessIsUnique(t *testing.T) {
-	a, err := NewAccess(KindPersonal)
-	require.NoError(t, err)
-
-	b, err := NewAccess(KindPersonal)
-	require.NoError(t, err)
-
-	require.NotEqual(t, a.Secret, b.Secret)
-	require.NotEqual(t, a.Hash, b.Hash)
-}
-
-func TestParseAccessRefuses(t *testing.T) {
-	access, err := NewAccess(KindPersonal)
-	require.NoError(t, err)
-
-	flipped := []byte(access.Secret)
-	flipped[len(flipped)-1] ^= 1
-
-	for name, value := range map[string]string{
-		"empty":        "",
-		"jwt":          "abc.def.ghi",
-		"no kind":      "gpt_xyz",
-		"unknown kind": "gpt_foo_" + strings.Repeat("a", randomLength+checksumLength),
-		"short":        access.Secret[:len(access.Secret)-1],
-		"long":         access.Secret + "a",
-		"wrong prefix": "abc" + access.Secret[3:],
-		"bad checksum": string(flipped),
-		"swapped kind": strings.Replace(access.Secret, "_pat_", "_sat_", 1),
+	for name, text := range map[string]string{
+		"empty":     "",
+		"no prefix": strings.Replace(secret, "gpt_", "abc_", 1),
+		"short":     secret[:20],
+		"long":      secret + "a",
+		"checksum":  flipped,
+		"body":      secret[:5] + "X" + secret[6:],
 	} {
-		_, err := ParseAccess(value)
-		require.ErrorIs(t, err, ErrInvalidAccessToken, name)
+		t.Run(name, func(t *testing.T) {
+			if name == "body" && secret[5] == 'X' {
+				t.Skip("unchanged")
+			}
+
+			require.ErrorIs(t, ValidAccess(text), ErrInvalidAccess)
+		})
 	}
 }
 
-func TestIsAccessAndEqualHash(t *testing.T) {
-	require.True(t, IsAccess("gpt_pat_x"))
-	require.False(t, IsAccess("eyJhbGciOi"))
-
-	require.True(t, EqualHash(HashAccess("a"), HashAccess("a")))
-	require.False(t, EqualHash(HashAccess("a"), HashAccess("b")))
+func TestSameHash(t *testing.T) {
+	require.True(t, SameHash("a", "a"))
+	require.False(t, SameHash("a", "b"))
 }

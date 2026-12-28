@@ -129,15 +129,7 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 
 	defer func() { _ = checker.Close() }()
 
-	registry := metrics.New(
-		metrics.WithNamespace("gopad_api"),
-		metrics.WithToken(cfg.Metrics.Token),
-	)
-
-	deadLetters := queue.NewCollector(registry.Namespace)
-	registry.Registry.MustRegister(deadLetters)
-
-	broker, err := queue.New(cfg.Queue, queue.WithObserver(deadLetters))
+	broker, err := queue.New(cfg.Queue)
 
 	if err != nil {
 		common.Fail(err, "Failed to setup queue")
@@ -145,7 +137,12 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 
 	defer func() { _ = broker.Close() }()
 
-	deadLetters.Watch(broker)
+	registry := metrics.New(
+		metrics.WithNamespace("gopad_api"),
+		metrics.WithToken(cfg.Metrics.Token),
+	)
+
+	registry.Registry.MustRegister(queue.NewDeadLetterMetrics(registry.Namespace, broker))
 
 	storage, err := store.NewStore(
 		cfg.Database,

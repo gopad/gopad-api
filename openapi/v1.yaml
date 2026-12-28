@@ -45,7 +45,8 @@ paths:
     get:
       summary: "Fetch profile details of the personal account"
       operationId: "ShowProfile"
-      x-authz: {authenticated: true}
+      x-authz:
+        authenticated: true
       tags:
         - "profile"
       responses:
@@ -59,7 +60,8 @@ paths:
     put:
       summary: "Update your own profile information"
       operationId: "UpdateProfile"
-      x-authz: {authenticated: true}
+      x-authz:
+        authenticated: true
       tags:
         - "profile"
       requestBody:
@@ -78,16 +80,13 @@ paths:
 
   /profile/tokens:
     get:
-      summary: "Fetch the access tokens of the personal account"
+      summary: "Fetch the access tokens of the current user"
       operationId: "ListProfileTokens"
-      x-authz: {authenticated: true, session: true}
+      x-authz:
+        authenticated: true
+        session: true
       tags:
         - "profile"
-      parameters:
-        - $ref: "#/components/parameters/SortColumnParam"
-        - $ref: "#/components/parameters/SortOrderParam"
-        - $ref: "#/components/parameters/PagingLimitParam"
-        - $ref: "#/components/parameters/PagingOffsetParam"
       responses:
         "200":
           $ref: "#/components/responses/AccessTokensResponse"
@@ -95,11 +94,12 @@ paths:
           $ref: "#/components/responses/NotAuthorizedError"
         "500":
           $ref: "#/components/responses/InternalServerError"
-
     post:
-      summary: "Create an access token for the personal account"
+      summary: "Create an access token for the current user"
       operationId: "CreateProfileToken"
-      x-authz: {authenticated: true, session: true}
+      x-authz:
+        authenticated: true
+        session: true
       tags:
         - "profile"
       requestBody:
@@ -107,8 +107,6 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/AccessTokenCreatedResponse"
-        "400":
-          $ref: "#/components/responses/BadRequestError"
         "403":
           $ref: "#/components/responses/NotAuthorizedError"
         "422":
@@ -118,13 +116,15 @@ paths:
 
   /profile/tokens/{token_id}:
     delete:
-      summary: "Revoke an access token of the personal account"
+      summary: "Revoke an access token of the current user"
       operationId: "DeleteProfileToken"
-      x-authz: {authenticated: true, session: true}
+      x-authz:
+        authenticated: true
+        session: true
       tags:
         - "profile"
       parameters:
-        - $ref: "#/components/parameters/TokenParam"
+        - $ref: "#/components/parameters/AccessTokenParam"
       responses:
         "200":
           $ref: "#/components/responses/SuccessMessage"
@@ -139,7 +139,9 @@ paths:
     get:
       summary: "Fetch all available groups"
       operationId: "ListGroups"
-      x-authz: {authenticated: true, list: group}
+      x-authz:
+        authenticated: true
+        list: "group"
       tags:
         - "group"
       parameters:
@@ -159,7 +161,9 @@ paths:
     post:
       summary: "Create a new group"
       operationId: "CreateGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       requestBody:
@@ -180,7 +184,9 @@ paths:
     get:
       summary: "Fetch a specific group"
       operationId: "ShowGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -198,7 +204,9 @@ paths:
     put:
       summary: "Update a specific group"
       operationId: "UpdateGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -222,7 +230,9 @@ paths:
     delete:
       summary: "Delete a specific group"
       operationId: "DeleteGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -243,7 +253,9 @@ paths:
     get:
       summary: "Fetch all users attached to group"
       operationId: "ListGroupUsers"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -266,7 +278,9 @@ paths:
     post:
       summary: "Attach a user to group"
       operationId: "AttachGroupToUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -292,7 +306,9 @@ paths:
     put:
       summary: "Update user perms for group"
       operationId: "PermitGroupUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -318,7 +334,9 @@ paths:
     delete:
       summary: "Unlink a user from group"
       operationId: "DeleteGroupFromUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "group"
       parameters:
@@ -343,7 +361,9 @@ paths:
     get:
       summary: "Fetch all available users"
       operationId: "ListUsers"
-      x-authz: {authenticated: true, list: user}
+      x-authz:
+        authenticated: true
+        list: "user"
       tags:
         - "user"
       parameters:
@@ -363,7 +383,9 @@ paths:
     post:
       summary: "Create a new user"
       operationId: "CreateUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       requestBody:
@@ -384,7 +406,9 @@ paths:
     get:
       summary: "Fetch a specific user"
       operationId: "ShowUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -402,7 +426,9 @@ paths:
     put:
       summary: "Update a specific user"
       operationId: "UpdateUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -426,7 +452,9 @@ paths:
     delete:
       summary: "Delete a specific user"
       operationId: "DeleteUser"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -447,7 +475,9 @@ paths:
     get:
       summary: "Fetch all groups attached to user"
       operationId: "ListUserGroups"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -470,7 +500,9 @@ paths:
     post:
       summary: "Attach a group to user"
       operationId: "AttachUserToGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -496,7 +528,9 @@ paths:
     put:
       summary: "Update group perms for user"
       operationId: "PermitUserGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -522,7 +556,9 @@ paths:
     delete:
       summary: "Unlink a group from user"
       operationId: "DeleteUserFromGroup"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "user"
       parameters:
@@ -545,10 +581,18 @@ paths:
 
   /admin/dead-letters:
     get:
-      summary: "Fetch the jobs of the queue that gave up"
-      description: "Sorting by sequence or failed_at pages straight through the stream, newest first with order desc. Any other sort column loads at most the 5000 oldest dead letters into memory and sorts them there."
+      summary: "Fetch all dead letters of the job queue"
+      description: >-
+        Without a sort or with the sort failed_at the queue is read in the order
+        the jobs failed, oldest first or newest first by order, and a page reads
+        no more than the entries it skips and returns. Any other sort (queue,
+        attempts) loads at most the first 5000 entries of the queue into
+        memory, sorts them and pages them, the total is then the number of
+        entries loaded.
       operationId: "ListDeadLetters"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "admin"
       parameters:
@@ -559,6 +603,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/DeadLettersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
         "403":
           $ref: "#/components/responses/NotAuthorizedError"
         "500":
@@ -566,9 +612,11 @@ paths:
 
   /admin/dead-letters/{sequence}:
     delete:
-      summary: "Discard a dead letter without retrying it"
+      summary: "Discard a dead letter for good"
       operationId: "DiscardDeadLetter"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "admin"
       parameters:
@@ -587,7 +635,9 @@ paths:
     post:
       summary: "Put a dead letter back on its queue as a new job"
       operationId: "RetryDeadLetter"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
       tags:
         - "admin"
       parameters:
@@ -599,8 +649,6 @@ paths:
           $ref: "#/components/responses/NotAuthorizedError"
         "404":
           $ref: "#/components/responses/NotFoundError"
-        "422":
-          $ref: "#/components/responses/ValidationError"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -608,7 +656,10 @@ paths:
     get:
       summary: "Fetch all service accounts"
       operationId: "ListServiceAccounts"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
@@ -624,11 +675,13 @@ paths:
           $ref: "#/components/responses/NotAuthorizedError"
         "500":
           $ref: "#/components/responses/InternalServerError"
-
     post:
       summary: "Create a service account"
       operationId: "CreateServiceAccount"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       requestBody:
@@ -636,8 +689,6 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/ServiceAccountResponse"
-        "400":
-          $ref: "#/components/responses/BadRequestError"
         "403":
           $ref: "#/components/responses/NotAuthorizedError"
         "422":
@@ -646,28 +697,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
   /service-accounts/{service_account_id}:
-    get:
-      summary: "Fetch a specific service account"
-      operationId: "ShowServiceAccount"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
-      tags:
-        - "service-account"
-      parameters:
-        - $ref: "#/components/parameters/ServiceAccountParam"
-      responses:
-        "200":
-          $ref: "#/components/responses/ServiceAccountResponse"
-        "403":
-          $ref: "#/components/responses/NotAuthorizedError"
-        "404":
-          $ref: "#/components/responses/NotFoundError"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
     put:
-      summary: "Update a specific service account"
+      summary: "Update a service account"
       operationId: "UpdateServiceAccount"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
@@ -677,8 +713,6 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/ServiceAccountResponse"
-        "400":
-          $ref: "#/components/responses/BadRequestError"
         "403":
           $ref: "#/components/responses/NotAuthorizedError"
         "404":
@@ -687,11 +721,13 @@ paths:
           $ref: "#/components/responses/ValidationError"
         "500":
           $ref: "#/components/responses/InternalServerError"
-
     delete:
-      summary: "Delete a specific service account"
+      summary: "Delete a service account and its tokens"
       operationId: "DeleteServiceAccount"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
@@ -710,15 +746,14 @@ paths:
     get:
       summary: "Fetch the access tokens of a service account"
       operationId: "ListServiceAccountTokens"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
         - $ref: "#/components/parameters/ServiceAccountParam"
-        - $ref: "#/components/parameters/SortColumnParam"
-        - $ref: "#/components/parameters/SortOrderParam"
-        - $ref: "#/components/parameters/PagingLimitParam"
-        - $ref: "#/components/parameters/PagingOffsetParam"
       responses:
         "200":
           $ref: "#/components/responses/AccessTokensResponse"
@@ -728,11 +763,13 @@ paths:
           $ref: "#/components/responses/NotFoundError"
         "500":
           $ref: "#/components/responses/InternalServerError"
-
     post:
       summary: "Create an access token for a service account"
       operationId: "CreateServiceAccountToken"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
@@ -742,8 +779,6 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/AccessTokenCreatedResponse"
-        "400":
-          $ref: "#/components/responses/BadRequestError"
         "403":
           $ref: "#/components/responses/NotAuthorizedError"
         "404":
@@ -757,12 +792,15 @@ paths:
     delete:
       summary: "Revoke an access token of a service account"
       operationId: "DeleteServiceAccountToken"
-      x-authz: {relation: admin, object: "platform:gopad", session: true}
+      x-authz:
+        relation: "admin"
+        object: "platform:gopad"
+        session: true
       tags:
         - "service-account"
       parameters:
         - $ref: "#/components/parameters/ServiceAccountParam"
-        - $ref: "#/components/parameters/TokenParam"
+        - $ref: "#/components/parameters/AccessTokenParam"
       responses:
         "200":
           $ref: "#/components/responses/SuccessMessage"
@@ -842,19 +880,19 @@ components:
       required: true
       x-example: "group-1"
       x-go-name: "GroupID"
-    TokenParam:
+    AccessTokenParam:
       in: "path"
       name: "token_id"
       description: "An access token identifier"
       schema:
         type: "string"
       required: true
-      x-example: "01abc"
+      x-example: "01JABCDEF"
       x-go-name: "TokenID"
     ServiceAccountParam:
       in: "path"
       name: "service_account_id"
-      description: "A service account identifier or name"
+      description: "A service account identifier or username"
       schema:
         type: "string"
       required: true
@@ -866,11 +904,11 @@ components:
       description: "The sequence of a dead letter"
       schema:
         type: "integer"
-        format: "uint64"
+        format: "int64"
         minimum: 1
       required: true
       x-example: 1
-      x-go-name: "DeadLetterSequence"
+
     UserParam:
       in: "path"
       name: "user_id"
@@ -896,14 +934,13 @@ components:
                 type: "string"
               scope:
                 type: "string"
-                description: "read lets the token read only, write lets it do what its owner may do"
                 enum:
                   - "read"
                   - "write"
               expires_at:
                 type: "string"
                 format: "date-time"
-                description: "Defaults to the longest lifetime the server allows"
+                x-omitempty: true
     CreateServiceAccountBody:
       description: "The service account to create"
       required: true
@@ -919,7 +956,7 @@ components:
               fullname:
                 type: "string"
     UpdateServiceAccountBody:
-      description: "The service account fields to update"
+      description: "The service account to update"
       required: true
       content:
         application/json:
@@ -928,10 +965,8 @@ components:
             properties:
               fullname:
                 type: "string"
-                x-nullable: true
               active:
                 type: "boolean"
-                x-nullable: true
     UpdateProfileBody:
       description: "The profile data to update"
       required: true
@@ -1284,26 +1319,14 @@ components:
           schema:
             type: "object"
             required:
-              - "total"
-              - "limit"
-              - "offset"
               - "tokens"
             properties:
-              total:
-                type: integer
-                format: int64
-              limit:
-                type: integer
-                format: int64
-              offset:
-                type: integer
-                format: int64
               tokens:
                 type: "array"
                 items:
                   $ref: "#/components/schemas/AccessToken"
     AccessTokenCreatedResponse:
-      description: "The access token that was created, the secret is shown only here"
+      description: "A new access token, the secret is shown only here"
       content:
         application/json:
           schema:
@@ -1334,11 +1357,12 @@ components:
                 items:
                   $ref: "#/components/schemas/ServiceAccount"
     ServiceAccountResponse:
-      description: "The details for a service account"
+      description: "A service account"
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ServiceAccount"
+
     DeadLettersResponse:
       description: "A collection of dead letters"
       content:
@@ -1521,13 +1545,12 @@ components:
 
     AccessToken:
       title: "AccessToken"
-      description: "Model to represent an access token, without its secret"
+      description: "An access token without its secret"
       type: "object"
       required:
         - "id"
         - "name"
         - "prefix"
-        - "kind"
         - "scope"
         - "created_at"
       properties:
@@ -1538,12 +1561,6 @@ components:
           type: "string"
         prefix:
           type: "string"
-          description: "The non-secret start of the token, to recognize it"
-        kind:
-          type: "string"
-          enum:
-            - "personal"
-            - "service"
         scope:
           type: "string"
           enum:
@@ -1560,21 +1577,22 @@ components:
         created_at:
           type: "string"
           format: "date-time"
+
     AccessTokenCreated:
       title: "AccessTokenCreated"
-      description: "Model of a new access token with its secret, which is never shown again"
-      type: "object"
-      required:
-        - "token"
-        - "secret"
-      properties:
-        token:
-          $ref: "#/components/schemas/AccessToken"
-        secret:
-          type: "string"
+      description: "An access token including its secret, which is never shown again"
+      allOf:
+        - $ref: "#/components/schemas/AccessToken"
+        - type: "object"
+          required:
+            - "token"
+          properties:
+            token:
+              type: "string"
+
     ServiceAccount:
       title: "ServiceAccount"
-      description: "Model to represent a service account"
+      description: "A non-interactive user for automation"
       type: "object"
       required:
         - "id"
@@ -1588,7 +1606,6 @@ components:
           type: "string"
         fullname:
           type: "string"
-          x-omitempty: true
         active:
           type: "boolean"
         created_at:
@@ -1597,9 +1614,10 @@ components:
         updated_at:
           type: "string"
           format: "date-time"
+
     DeadLetter:
       title: "DeadLetter"
-      description: "Model to represent a job that gave up, without its payload"
+      description: "A job of the queue that could not be worked, without its payload"
       type: "object"
       required:
         - "sequence"
@@ -1611,26 +1629,28 @@ components:
       properties:
         sequence:
           type: "integer"
-          format: "uint64"
-          x-go-type: "uint64"
+          format: "int64"
         queue:
           type: "string"
         error:
           type: "string"
-        reason:
-          type: "string"
         attempts:
           type: "integer"
-          format: "int64"
         failed_at:
           type: "string"
           format: "date-time"
         trace_id:
           type: "string"
           x-omitempty: true
+          x-go-name: "TraceID"
+        message_id:
+          type: "string"
+          x-omitempty: true
+          x-go-name: "MessageID"
         size:
           type: "integer"
           format: "int64"
+
     User:
       title: "User"
       description: "Model to represent user"

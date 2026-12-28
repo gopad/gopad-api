@@ -32,25 +32,25 @@ type Broker interface {
 	// returned function stops it. A failing handler gets the job again later.
 	Work(ctx context.Context, name string, handler Handler) (stop func() error, err error)
 
-	// DeadLetters lists up to limit dead letters after the cursor, oldest
-	// first, a cursor of 0 starts at the beginning. Pass the sequence of the
-	// last dead letter to get the next page. The payload is never part of it.
-	DeadLetters(ctx context.Context, limit int, cursor uint64) ([]DeadLetter, error)
+	// DeadLetters lists a page of the jobs of the dead letter queue by stream
+	// sequence, oldest or newest first. The returned cursor is the one of the
+	// next page, zero for the last page.
+	DeadLetters(ctx context.Context, query DeadLetterQuery) ([]DeadLetter, uint64, error)
 
-	// DeadLetterPage returns one page of the dead letters in the order of the
-	// stream, newest first or oldest first, reading only the messages of the
-	// page.
-	DeadLetterPage(ctx context.Context, offset, limit int, newestFirst bool) ([]DeadLetter, error)
+	// RetryDead puts the dead letter with the sequence back on its queue as a
+	// new job and removes it, ErrDeadLetterNotFound if it is gone.
+	RetryDead(ctx context.Context, sequence uint64) error
 
-	// CountDead returns how many dead letters there are.
+	// DiscardDead removes the dead letter with the sequence for good,
+	// ErrDeadLetterNotFound if it is gone.
+	DiscardDead(ctx context.Context, sequence uint64) error
+
+	// CountDead returns how many jobs wait in the dead letter queue.
 	CountDead(ctx context.Context) (int64, error)
 
-	// RetryDead puts the dead letter back on its queue as a new job and
-	// removes it, ErrDeadLetterNotFound says it is not there (any more).
-	RetryDead(ctx context.Context, seq uint64) error
-
-	// DiscardDead removes a dead letter without retrying it.
-	DiscardDead(ctx context.Context, seq uint64) error
+	// OnDeadLetter registers a function that is called with the queue of
+	// every job this process moves to the dead letter queue.
+	OnDeadLetter(hook func(queue string))
 
 	// Ready reports whether the broker is ready to serve requests.
 	Ready(ctx context.Context) error
@@ -62,11 +62,11 @@ type Broker interface {
 // New builds a Broker for the given config, choosing embedded or external
 // mode based on cfg.Driver: nats connects to an
 // external NATS server, embedded runs one in the process.
-func New(cfg config.Queue, opts ...Option) (Broker, error) {
+func New(cfg config.Queue) (Broker, error) {
 	switch cfg.Driver {
 	case "nats":
-		return newExternal(cfg, opts...)
+		return newExternal(cfg)
 	}
 
-	return newEmbedded(cfg, opts...)
+	return newEmbedded(cfg)
 }

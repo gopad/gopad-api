@@ -57,14 +57,12 @@ type Store struct {
 	handle          *bun.DB
 	principal       *model.User
 	authz           authz.Checker
-	touches         *touches
 
 	Auth   *Auth
 	Groups *Groups
 	Users  *Users
 
-	Tokens          *Tokens
-	ServiceAccounts *ServiceAccounts
+	Tokens *Tokens
 }
 
 // Handle returns a database handle.
@@ -90,7 +88,6 @@ func (s *Store) bind() {
 	s.Groups = &Groups{client: s}
 	s.Users = &Users{client: s}
 	s.Tokens = &Tokens{client: s}
-	s.ServiceAccounts = &ServiceAccounts{client: s}
 }
 
 // Authz returns the authorization checker.
@@ -477,7 +474,6 @@ func NewStore(cfg config.Database, scim config.Scim, encrypt config.Encrypt, upl
 		encrypt:  encrypt,
 		upload:   uploads,
 		authz:    checker,
-		touches:  &touches{},
 		driver:   cfg.Driver,
 		database: cfg.Name,
 		username: cfg.Username,

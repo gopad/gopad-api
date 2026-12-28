@@ -20,24 +20,6 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
-// Defines values for AccessTokenKind.
-const (
-	Personal AccessTokenKind = "personal"
-	Service  AccessTokenKind = "service"
-)
-
-// Valid indicates whether the value is a known member of the AccessTokenKind enum.
-func (e AccessTokenKind) Valid() bool {
-	switch e {
-	case Personal:
-		return true
-	case Service:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for AccessTokenScope.
 const (
 	AccessTokenScopeRead  AccessTokenScope = "read"
@@ -50,6 +32,24 @@ func (e AccessTokenScope) Valid() bool {
 	case AccessTokenScopeRead:
 		return true
 	case AccessTokenScopeWrite:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessTokenCreatedScope.
+const (
+	AccessTokenCreatedScopeRead  AccessTokenCreatedScope = "read"
+	AccessTokenCreatedScopeWrite AccessTokenCreatedScope = "write"
+)
+
+// Valid indicates whether the value is a known member of the AccessTokenCreatedScope enum.
+func (e AccessTokenCreatedScope) Valid() bool {
+	switch e {
+	case AccessTokenCreatedScopeRead:
+		return true
+	case AccessTokenCreatedScopeWrite:
 		return true
 	default:
 		return false
@@ -167,24 +167,6 @@ func (e ListGroupUsersParamsOrder) Valid() bool {
 	}
 }
 
-// Defines values for ListProfileTokensParamsOrder.
-const (
-	ListProfileTokensParamsOrderAsc  ListProfileTokensParamsOrder = "asc"
-	ListProfileTokensParamsOrderDesc ListProfileTokensParamsOrder = "desc"
-)
-
-// Valid indicates whether the value is a known member of the ListProfileTokensParamsOrder enum.
-func (e ListProfileTokensParamsOrder) Valid() bool {
-	switch e {
-	case ListProfileTokensParamsOrderAsc:
-		return true
-	case ListProfileTokensParamsOrderDesc:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CreateProfileTokenJSONBodyScope.
 const (
 	CreateProfileTokenJSONBodyScopeRead  CreateProfileTokenJSONBodyScope = "read"
@@ -215,24 +197,6 @@ func (e ListServiceAccountsParamsOrder) Valid() bool {
 	case ListServiceAccountsParamsOrderAsc:
 		return true
 	case ListServiceAccountsParamsOrderDesc:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListServiceAccountTokensParamsOrder.
-const (
-	ListServiceAccountTokensParamsOrderAsc  ListServiceAccountTokensParamsOrder = "asc"
-	ListServiceAccountTokensParamsOrderDesc ListServiceAccountTokensParamsOrder = "desc"
-)
-
-// Valid indicates whether the value is a known member of the ListServiceAccountTokensParamsOrder enum.
-func (e ListServiceAccountTokensParamsOrder) Valid() bool {
-	switch e {
-	case ListServiceAccountTokensParamsOrderAsc:
-		return true
-	case ListServiceAccountTokensParamsOrderDesc:
 		return true
 	default:
 		return false
@@ -293,33 +257,34 @@ func (e ListUserGroupsParamsOrder) Valid() bool {
 	}
 }
 
-// AccessToken Model to represent an access token, without its secret
+// AccessToken An access token without its secret
 type AccessToken struct {
-	CreatedAt  time.Time       `json:"created_at"`
-	ExpiresAt  *time.Time      `json:"expires_at,omitempty"`
-	ID         string          `json:"id"`
-	Kind       AccessTokenKind `json:"kind"`
-	LastUsedAt *time.Time      `json:"last_used_at,omitempty"`
-	Name       string          `json:"name"`
-
-	// Prefix The non-secret start of the token, to recognize it
-	Prefix string           `json:"prefix"`
-	Scope  AccessTokenScope `json:"scope"`
+	CreatedAt  time.Time        `json:"created_at"`
+	ExpiresAt  *time.Time       `json:"expires_at,omitempty"`
+	ID         string           `json:"id"`
+	LastUsedAt *time.Time       `json:"last_used_at,omitempty"`
+	Name       string           `json:"name"`
+	Prefix     string           `json:"prefix"`
+	Scope      AccessTokenScope `json:"scope"`
 }
-
-// AccessTokenKind defines model for AccessToken.Kind.
-type AccessTokenKind string
 
 // AccessTokenScope defines model for AccessToken.Scope.
 type AccessTokenScope string
 
-// AccessTokenCreated Model of a new access token with its secret, which is never shown again
+// AccessTokenCreated An access token including its secret, which is never shown again
 type AccessTokenCreated struct {
-	Secret string `json:"secret"`
-
-	// Token Model to represent an access token, without its secret
-	Token AccessToken `json:"token"`
+	CreatedAt  time.Time               `json:"created_at"`
+	ExpiresAt  *time.Time              `json:"expires_at,omitempty"`
+	ID         string                  `json:"id"`
+	LastUsedAt *time.Time              `json:"last_used_at,omitempty"`
+	Name       string                  `json:"name"`
+	Prefix     string                  `json:"prefix"`
+	Scope      AccessTokenCreatedScope `json:"scope"`
+	Token      string                  `json:"token"`
 }
+
+// AccessTokenCreatedScope defines model for AccessTokenCreated.Scope.
+type AccessTokenCreatedScope string
 
 // AuthConfig The issuers a client can sign in at
 type AuthConfig struct {
@@ -336,16 +301,16 @@ type AuthIssuer struct {
 	Scopes   *[]string `json:"scopes,omitempty"`
 }
 
-// DeadLetter Model to represent a job that gave up, without its payload
+// DeadLetter A job of the queue that could not be worked, without its payload
 type DeadLetter struct {
-	Attempts int64     `json:"attempts"`
-	Error    string    `json:"error"`
-	FailedAt time.Time `json:"failed_at"`
-	Queue    string    `json:"queue"`
-	Reason   *string   `json:"reason,omitempty"`
-	Sequence uint64    `json:"sequence"`
-	Size     int64     `json:"size"`
-	TraceId  *string   `json:"trace_id,omitempty"`
+	Attempts  int       `json:"attempts"`
+	Error     string    `json:"error"`
+	FailedAt  time.Time `json:"failed_at"`
+	MessageID *string   `json:"message_id,omitempty"`
+	Queue     string    `json:"queue"`
+	Sequence  int64     `json:"sequence"`
+	Size      int64     `json:"size"`
+	TraceID   *string   `json:"trace_id,omitempty"`
 }
 
 // Group Model to represent group
@@ -380,7 +345,7 @@ type Profile struct {
 	Username  *string      `json:"username,omitempty"`
 }
 
-// ServiceAccount Model to represent a service account
+// ServiceAccount A non-interactive user for automation
 type ServiceAccount struct {
 	Active    bool       `json:"active"`
 	CreatedAt *time.Time `json:"created_at,omitempty"`
@@ -437,8 +402,11 @@ type Validation struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// DeadLetterSequence defines model for DeadLetterParam.
-type DeadLetterSequence = uint64
+// TokenID defines model for AccessTokenParam.
+type TokenID = string
+
+// DeadLetterParam defines model for DeadLetterParam.
+type DeadLetterParam = int64
 
 // GroupID defines model for GroupParam.
 type GroupID = string
@@ -461,21 +429,15 @@ type SortColumnParam = string
 // SortOrderParam defines model for SortOrderParam.
 type SortOrderParam string
 
-// TokenID defines model for TokenParam.
-type TokenID = string
-
 // UserID defines model for UserParam.
 type UserID = string
 
-// AccessTokenCreatedResponse Model of a new access token with its secret, which is never shown again
+// AccessTokenCreatedResponse An access token including its secret, which is never shown again
 type AccessTokenCreatedResponse = AccessTokenCreated
 
 // AccessTokensResponse defines model for AccessTokensResponse.
 type AccessTokensResponse struct {
-	Limit  int64         `json:"limit"`
-	Offset int64         `json:"offset"`
 	Tokens []AccessToken `json:"tokens"`
-	Total  int64         `json:"total"`
 }
 
 // ActionFailedError Generic response for errors and validations
@@ -534,7 +496,7 @@ type NotFoundError = Notification
 // ProfileResponse Model to represent profile
 type ProfileResponse = Profile
 
-// ServiceAccountResponse Model to represent a service account
+// ServiceAccountResponse A non-interactive user for automation
 type ServiceAccountResponse = ServiceAccount
 
 // ServiceAccountsResponse defines model for ServiceAccountsResponse.
@@ -575,15 +537,12 @@ type ValidationError = Notification
 
 // CreateAccessTokenBody defines model for CreateAccessTokenBody.
 type CreateAccessTokenBody struct {
-	// ExpiresAt Defaults to the longest lifetime the server allows
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-	Name      string     `json:"name"`
-
-	// Scope read lets the token read only, write lets it do what its owner may do
-	Scope *CreateAccessTokenBodyScope `json:"scope,omitempty"`
+	ExpiresAt *time.Time                  `json:"expires_at,omitempty"`
+	Name      string                      `json:"name"`
+	Scope     *CreateAccessTokenBodyScope `json:"scope,omitempty"`
 }
 
-// CreateAccessTokenBodyScope read lets the token read only, write lets it do what its owner may do
+// CreateAccessTokenBodyScope defines model for CreateAccessTokenBody.Scope.
 type CreateAccessTokenBodyScope string
 
 // CreateGroupBody defines model for CreateGroupBody.
@@ -757,32 +716,11 @@ type UpdateProfileJSONBody struct {
 	Username *string `json:"username,omitempty"`
 }
 
-// ListProfileTokensParams defines parameters for ListProfileTokens.
-type ListProfileTokensParams struct {
-	// Sort Sorting column
-	Sort *SortColumnParam `form:"sort,omitempty" json:"sort,omitempty"`
-
-	// Order Sorting order
-	Order *ListProfileTokensParamsOrder `form:"order,omitempty" json:"order,omitempty"`
-
-	// Limit Paging limit
-	Limit *PagingLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Offset Paging offset
-	Offset *PagingOffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
-}
-
-// ListProfileTokensParamsOrder defines parameters for ListProfileTokens.
-type ListProfileTokensParamsOrder string
-
 // CreateProfileTokenJSONBody defines body for CreateProfileToken for application/json ContentType.
 type CreateProfileTokenJSONBody struct {
-	// ExpiresAt Defaults to the longest lifetime the server allows
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-	Name      string     `json:"name"`
-
-	// Scope read lets the token read only, write lets it do what its owner may do
-	Scope *CreateProfileTokenJSONBodyScope `json:"scope,omitempty"`
+	ExpiresAt *time.Time                       `json:"expires_at,omitempty"`
+	Name      string                           `json:"name"`
+	Scope     *CreateProfileTokenJSONBodyScope `json:"scope,omitempty"`
 }
 
 // CreateProfileTokenJSONBodyScope defines model for CreateProfileTokenJSONBody.Scope.
@@ -821,32 +759,11 @@ type UpdateServiceAccountJSONBody struct {
 	Fullname *string `json:"fullname,omitempty"`
 }
 
-// ListServiceAccountTokensParams defines parameters for ListServiceAccountTokens.
-type ListServiceAccountTokensParams struct {
-	// Sort Sorting column
-	Sort *SortColumnParam `form:"sort,omitempty" json:"sort,omitempty"`
-
-	// Order Sorting order
-	Order *ListServiceAccountTokensParamsOrder `form:"order,omitempty" json:"order,omitempty"`
-
-	// Limit Paging limit
-	Limit *PagingLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Offset Paging offset
-	Offset *PagingOffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
-}
-
-// ListServiceAccountTokensParamsOrder defines parameters for ListServiceAccountTokens.
-type ListServiceAccountTokensParamsOrder string
-
 // CreateServiceAccountTokenJSONBody defines body for CreateServiceAccountToken for application/json ContentType.
 type CreateServiceAccountTokenJSONBody struct {
-	// ExpiresAt Defaults to the longest lifetime the server allows
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-	Name      string     `json:"name"`
-
-	// Scope read lets the token read only, write lets it do what its owner may do
-	Scope *CreateServiceAccountTokenJSONBodyScope `json:"scope,omitempty"`
+	ExpiresAt *time.Time                              `json:"expires_at,omitempty"`
+	Name      string                                  `json:"name"`
+	Scope     *CreateServiceAccountTokenJSONBodyScope `json:"scope,omitempty"`
 }
 
 // CreateServiceAccountTokenJSONBodyScope defines model for CreateServiceAccountTokenJSONBody.Scope.
@@ -978,15 +895,15 @@ type PermitUserGroupJSONRequestBody PermitUserGroupJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListDeadLetters Fetch the jobs of the queue that gave up
+	// ListDeadLetters Fetch all dead letters of the job queue
 	// (GET /admin/dead-letters)
 	ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams)
-	// DiscardDeadLetter Discard a dead letter without retrying it
+	// DiscardDeadLetter Discard a dead letter for good
 	// (DELETE /admin/dead-letters/{sequence})
-	DiscardDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence)
+	DiscardDeadLetter(w http.ResponseWriter, r *http.Request, sequence DeadLetterParam)
 	// RetryDeadLetter Put a dead letter back on its queue as a new job
 	// (POST /admin/dead-letters/{sequence}/retry)
-	RetryDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence)
+	RetryDeadLetter(w http.ResponseWriter, r *http.Request, sequence DeadLetterParam)
 	// ShowAuthConfig Fetch how a client signs in at the identity provider
 	// (GET /auth/config)
 	ShowAuthConfig(w http.ResponseWriter, r *http.Request)
@@ -1023,13 +940,13 @@ type ServerInterface interface {
 	// UpdateProfile Update your own profile information
 	// (PUT /profile/self)
 	UpdateProfile(w http.ResponseWriter, r *http.Request)
-	// ListProfileTokens Fetch the access tokens of the personal account
+	// ListProfileTokens Fetch the access tokens of the current user
 	// (GET /profile/tokens)
-	ListProfileTokens(w http.ResponseWriter, r *http.Request, params ListProfileTokensParams)
-	// CreateProfileToken Create an access token for the personal account
+	ListProfileTokens(w http.ResponseWriter, r *http.Request)
+	// CreateProfileToken Create an access token for the current user
 	// (POST /profile/tokens)
 	CreateProfileToken(w http.ResponseWriter, r *http.Request)
-	// DeleteProfileToken Revoke an access token of the personal account
+	// DeleteProfileToken Revoke an access token of the current user
 	// (DELETE /profile/tokens/{token_id})
 	DeleteProfileToken(w http.ResponseWriter, r *http.Request, tokenID TokenID)
 	// ListServiceAccounts Fetch all service accounts
@@ -1038,18 +955,15 @@ type ServerInterface interface {
 	// CreateServiceAccount Create a service account
 	// (POST /service-accounts)
 	CreateServiceAccount(w http.ResponseWriter, r *http.Request)
-	// DeleteServiceAccount Delete a specific service account
+	// DeleteServiceAccount Delete a service account and its tokens
 	// (DELETE /service-accounts/{service_account_id})
 	DeleteServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID)
-	// ShowServiceAccount Fetch a specific service account
-	// (GET /service-accounts/{service_account_id})
-	ShowServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID)
-	// UpdateServiceAccount Update a specific service account
+	// UpdateServiceAccount Update a service account
 	// (PUT /service-accounts/{service_account_id})
 	UpdateServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID)
 	// ListServiceAccountTokens Fetch the access tokens of a service account
 	// (GET /service-accounts/{service_account_id}/tokens)
-	ListServiceAccountTokens(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID, params ListServiceAccountTokensParams)
+	ListServiceAccountTokens(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID)
 	// CreateServiceAccountToken Create an access token for a service account
 	// (POST /service-accounts/{service_account_id}/tokens)
 	CreateServiceAccountToken(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID)
@@ -1088,21 +1002,21 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
 
-// ListDeadLetters Fetch the jobs of the queue that gave up
+// ListDeadLetters Fetch all dead letters of the job queue
 // (GET /admin/dead-letters)
 func (_ Unimplemented) ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DiscardDeadLetter Discard a dead letter without retrying it
+// DiscardDeadLetter Discard a dead letter for good
 // (DELETE /admin/dead-letters/{sequence})
-func (_ Unimplemented) DiscardDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence) {
+func (_ Unimplemented) DiscardDeadLetter(w http.ResponseWriter, r *http.Request, sequence DeadLetterParam) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // RetryDeadLetter Put a dead letter back on its queue as a new job
 // (POST /admin/dead-letters/{sequence}/retry)
-func (_ Unimplemented) RetryDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence) {
+func (_ Unimplemented) RetryDeadLetter(w http.ResponseWriter, r *http.Request, sequence DeadLetterParam) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1178,19 +1092,19 @@ func (_ Unimplemented) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListProfileTokens Fetch the access tokens of the personal account
+// ListProfileTokens Fetch the access tokens of the current user
 // (GET /profile/tokens)
-func (_ Unimplemented) ListProfileTokens(w http.ResponseWriter, r *http.Request, params ListProfileTokensParams) {
+func (_ Unimplemented) ListProfileTokens(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateProfileToken Create an access token for the personal account
+// CreateProfileToken Create an access token for the current user
 // (POST /profile/tokens)
 func (_ Unimplemented) CreateProfileToken(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteProfileToken Revoke an access token of the personal account
+// DeleteProfileToken Revoke an access token of the current user
 // (DELETE /profile/tokens/{token_id})
 func (_ Unimplemented) DeleteProfileToken(w http.ResponseWriter, r *http.Request, tokenID TokenID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1208,19 +1122,13 @@ func (_ Unimplemented) CreateServiceAccount(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// DeleteServiceAccount Delete a specific service account
+// DeleteServiceAccount Delete a service account and its tokens
 // (DELETE /service-accounts/{service_account_id})
 func (_ Unimplemented) DeleteServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ShowServiceAccount Fetch a specific service account
-// (GET /service-accounts/{service_account_id})
-func (_ Unimplemented) ShowServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// UpdateServiceAccount Update a specific service account
+// UpdateServiceAccount Update a service account
 // (PUT /service-accounts/{service_account_id})
 func (_ Unimplemented) UpdateServiceAccount(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1228,7 +1136,7 @@ func (_ Unimplemented) UpdateServiceAccount(w http.ResponseWriter, r *http.Reque
 
 // ListServiceAccountTokens Fetch the access tokens of a service account
 // (GET /service-accounts/{service_account_id}/tokens)
-func (_ Unimplemented) ListServiceAccountTokens(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID, params ListServiceAccountTokensParams) {
+func (_ Unimplemented) ListServiceAccountTokens(w http.ResponseWriter, r *http.Request, serviceAccountID ServiceAccountID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1386,16 +1294,16 @@ func (siw *ServerInterfaceWrapper) DiscardDeadLetter(w http.ResponseWriter, r *h
 	_ = err
 
 	// ------------- Path parameter "sequence" -------------
-	var deadLetterSequence DeadLetterSequence
+	var sequence DeadLetterParam
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &deadLetterSequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "uint64", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &sequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DiscardDeadLetter(w, r, deadLetterSequence)
+		siw.Handler.DiscardDeadLetter(w, r, sequence)
 	}))
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -1412,16 +1320,16 @@ func (siw *ServerInterfaceWrapper) RetryDeadLetter(w http.ResponseWriter, r *htt
 	_ = err
 
 	// ------------- Path parameter "sequence" -------------
-	var deadLetterSequence DeadLetterSequence
+	var sequence DeadLetterParam
 
-	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &deadLetterSequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "uint64", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &sequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RetryDeadLetter(w, r, deadLetterSequence)
+		siw.Handler.RetryDeadLetter(w, r, sequence)
 	}))
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -1825,66 +1733,8 @@ func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.
 // ListProfileTokens operation middleware
 func (siw *ServerInterfaceWrapper) ListProfileTokens(w http.ResponseWriter, r *http.Request) {
 
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListProfileTokensParams
-
-	// ------------- Optional query parameter "sort" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "order" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "offset" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProfileTokens(w, r, params)
+		siw.Handler.ListProfileTokens(w, r)
 	}))
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -2059,32 +1909,6 @@ func (siw *ServerInterfaceWrapper) DeleteServiceAccount(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
-// ShowServiceAccount operation middleware
-func (siw *ServerInterfaceWrapper) ShowServiceAccount(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "service_account_id" -------------
-	var serviceAccountID ServiceAccountID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "service_account_id", chi.URLParam(r, "service_account_id"), &serviceAccountID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service_account_id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ShowServiceAccount(w, r, serviceAccountID)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // UpdateServiceAccount operation middleware
 func (siw *ServerInterfaceWrapper) UpdateServiceAccount(w http.ResponseWriter, r *http.Request) {
 
@@ -2126,63 +1950,8 @@ func (siw *ServerInterfaceWrapper) ListServiceAccountTokens(w http.ResponseWrite
 		return
 	}
 
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListServiceAccountTokensParams
-
-	// ------------- Optional query parameter "sort" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "order" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "offset" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListServiceAccountTokens(w, r, serviceAccountID, params)
+		siw.Handler.ListServiceAccountTokens(w, r, serviceAccountID)
 	}))
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -2807,9 +2576,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/service-accounts/{service_account_id}", wrapper.DeleteServiceAccount)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/service-accounts/{service_account_id}", wrapper.ShowServiceAccount)
-	})
-	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/service-accounts/{service_account_id}", wrapper.UpdateServiceAccount)
 	})
 	r.Group(func(r chi.Router) {
@@ -2830,77 +2596,77 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"//8A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

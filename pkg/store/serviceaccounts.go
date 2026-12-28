@@ -9,33 +9,16 @@ import (
 	"github.com/gopad/gopad-api/pkg/model"
 )
 
-// ServiceAccounts provides all database operations related to service
-// accounts: users of the kind service, without a password, that act through
-// access tokens only.
-type ServiceAccounts struct {
-	client *Store
-}
-
-var serviceAccountSorts = map[string]string{
-	"username":   "username",
-	"fullname":   "fullname",
-	"active":     "active",
-	"created_at": "created_at",
-	"updated_at": "updated_at",
-}
-
-// List returns the service accounts.
-func (s *ServiceAccounts) List(ctx context.Context, params model.ListParams) ([]*model.User, int64, error) {
+// ListServiceAccounts implements the listing of all service accounts.
+func (s *Users) ListServiceAccounts(ctx context.Context, params model.ListParams) ([]*model.User, int64, error) {
 	records := make([]*model.User, 0)
 
 	q := s.client.handle.NewSelect().
 		Model(&records).
 		Where("kind = ?", model.UserKindService)
 
-	if val, ok := serviceAccountSorts[params.Sort]; ok {
-		q = q.Order(val + " " + sortOrder(params.Order))
-	} else {
-		q = q.Order("username ASC")
+	if val, ok := s.ValidSort(params.Sort); ok {
+		q = q.Order(strings.Join([]string{val, sortOrder(params.Order)}, " "))
 	}
 
 	if params.Search != "" {
@@ -63,17 +46,17 @@ func (s *ServiceAccounts) List(ctx context.Context, params model.ListParams) ([]
 	return records, int64(counter), nil
 }
 
-// Show returns a service account by id or username.
-func (s *ServiceAccounts) Show(ctx context.Context, name string) (*model.User, error) {
+// ShowServiceAccount implements the details of a service account, a person
+// is not found here.
+func (s *Users) ShowServiceAccount(ctx context.Context, name string) (*model.User, error) {
 	record := &model.User{}
 
 	if err := s.client.handle.NewSelect().
 		Model(record).
-		Where("kind = ?", model.UserKindService).
-		Where("id = ? OR username = ?", name, name).
+		Where("(id = ? OR username = ?) AND kind = ?", name, name, model.UserKindService).
 		Scan(ctx); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return record, ErrServiceAccountNotFound
+			return record, ErrUserNotFound
 		}
 
 		return record, err
@@ -82,57 +65,74 @@ func (s *ServiceAccounts) Show(ctx context.Context, name string) (*model.User, e
 	return record, nil
 }
 
-// Create stores a new service account, active and without any credential.
-func (s *ServiceAccounts) Create(ctx context.Context, record *model.User) error {
-	record.Kind = model.UserKindService
-	record.Active = true
-	record.Admin = false
-	record.Password = ""
-	record.Hashword = ""
-	record.Username = strings.TrimSpace(record.Username)
-
-	return s.client.Users.Create(ctx, record)
-}
-
-// Update stores the changes of a service account. A deactivated account loses
-// every token at once, because tokens are only valid for an active owner, and
-// the tokens are revoked as well so that a later activation does not bring
-// them back.
-func (s *ServiceAccounts) Update(ctx context.Context, record *model.User) error {
-	record.Kind = model.UserKindService
-	record.Admin = false
-	record.Password = ""
-
-	if err := s.client.Users.Update(ctx, record); err != nil {
-		return err
+// CreateServiceAccount creates a non-interactive user: active, without a
+// password and without an identity at a provider, so there is no way to log
+// in as it, only access tokens.
+func (s *Users) CreateServiceAccount(ctx context.Context, username, fullname string) (*model.User, error) {
+	record := &model.User{
+		Username: username,
+		Fullname: fullname,
+		Kind:     model.UserKindService,
+		Active:   true,
 	}
 
-	if !record.Active {
-		return s.client.Tokens.RevokeAll(ctx, record.ID)
+	if err := s.validate(ctx, record, false); err != nil {
+		return nil, err
 	}
 
-	return nil
+	if _, err := s.client.handle.NewInsert().
+		Model(record).
+		Exec(ctx); err != nil {
+		return nil, err
+	}
+
+	return s.ShowServiceAccount(ctx, record.ID)
 }
 
-// Delete removes a service account and its tokens.
-func (s *ServiceAccounts) Delete(ctx context.Context, name string) error {
-	record, err := s.Show(ctx, name)
+// UpdateServiceAccount changes the name and the state of a service account,
+// deactivating it ends the use of all its tokens at once.
+func (s *Users) UpdateServiceAccount(ctx context.Context, record *model.User) (*model.User, error) {
+	if record.Kind != model.UserKindService {
+		return nil, ErrUserNotFound
+	}
+
+	if err := s.validate(ctx, record, true); err != nil {
+		return nil, err
+	}
+
+	if _, err := s.client.handle.NewUpdate().
+		Model(record).
+		Where("id = ? AND kind = ?", record.ID, model.UserKindService).
+		Exec(ctx); err != nil {
+		return nil, err
+	}
+
+	return s.ShowServiceAccount(ctx, record.ID)
+}
+
+// DeleteServiceAccount removes a service account and with it its tokens.
+func (s *Users) DeleteServiceAccount(ctx context.Context, name string) error {
+	record, err := s.ShowServiceAccount(ctx, name)
 
 	if err != nil {
 		return err
 	}
 
 	if _, err := s.client.handle.NewDelete().
-		Model((*model.AccessToken)(nil)).
+		Model((*model.User)(nil)).
+		Where("id = ? AND kind = ?", record.ID, model.UserKindService).
+		Exec(ctx); err != nil {
+		return err
+	}
+
+	// The tokens go with the row by foreign key on databases that enforce it,
+	// the explicit delete makes it hold everywhere.
+	if _, err := s.client.handle.NewDelete().
+		Model((*model.UserToken)(nil)).
 		Where("user_id = ?", record.ID).
 		Exec(ctx); err != nil {
 		return err
 	}
 
-	_, err = s.client.handle.NewDelete().
-		Model((*model.User)(nil)).
-		Where("id = ?", record.ID).
-		Exec(ctx)
-
-	return err
+	return nil
 }

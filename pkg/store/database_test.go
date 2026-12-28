@@ -63,11 +63,11 @@ func TestTokensOnTheConfiguredDatabase(t *testing.T) {
 	require.NoError(t, storage.Users.Create(ctx, owner))
 	require.Equal(t, model.UserKindUser, owner.Kind)
 
-	account := &model.User{Username: "svc-" + suffix}
-	require.NoError(t, storage.ServiceAccounts.Create(ctx, account))
+	account, err := storage.Users.CreateServiceAccount(ctx, "svc-"+suffix, "")
+	require.NoError(t, err)
 
 	for _, who := range []*model.User{owner, account} {
-		record, secret, err := storage.Tokens.Create(ctx, CreateToken{Owner: who, Name: "x", MaxLifetime: time.Hour})
+		record, secret, err := storage.Tokens.Create(ctx, who, "x", "", time.Now().Add(time.Hour))
 		require.NoError(t, err)
 
 		got, user, err := storage.Tokens.Authenticate(ctx, secret)
@@ -75,12 +75,12 @@ func TestTokensOnTheConfiguredDatabase(t *testing.T) {
 		require.Equal(t, record.ID, got.ID)
 		require.Equal(t, who.ID, user.ID)
 
-		require.NoError(t, storage.Tokens.Revoke(ctx, who.ID, record.ID))
+		require.NoError(t, storage.Tokens.Revoke(ctx, who, record.ID))
 
 		_, _, err = storage.Tokens.Authenticate(ctx, secret)
-		require.ErrorIs(t, err, ErrInvalidAccessToken)
+		require.ErrorIs(t, err, ErrTokenInvalid)
 	}
 
-	require.NoError(t, storage.ServiceAccounts.Delete(ctx, account.ID))
+	require.NoError(t, storage.Users.DeleteServiceAccount(ctx, account.ID))
 	require.NoError(t, storage.Users.Delete(ctx, owner.ID))
 }

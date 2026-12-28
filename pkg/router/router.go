@@ -173,20 +173,22 @@ func Server(
 				broker,
 			)
 
-			authorizer, err := apiv1.Authorizer(
-				swagger,
-				path.Join(
-					cfg.Server.Root,
-					"api",
-					"v1",
-				),
-			)
+			operations, err := v1.LoadOperations(swagger)
 
 			if err != nil {
 				failed = fmt.Errorf("failed to load authorization rules: %w", err)
 
 				return
 			}
+
+			authorizer := apiv1.Authorizer(
+				operations,
+				path.Join(
+					cfg.Server.Root,
+					"api",
+					"v1",
+				),
+			)
 
 			r.Group(func(r chi.Router) {
 				r.Use(cgmw.OapiRequestValidatorWithOptions(
