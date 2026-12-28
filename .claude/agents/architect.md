@@ -42,7 +42,7 @@ Keep it short, ordered and checkable. Use these headings, omit the empty ones:
 
 - **Goal and acceptance criteria** — restated; add missing ones. Cite the `SPEC.md` section in the
   plan or the issue, never in code comments.
-- **Contract** — `openapi/v1.yaml` changes: additive only for `v1`, `x-authz` on every operation,
+- **Contract** — `openapi/v1.yaml` changes: additive only for `v1`, `x-authz` on every operation (authorization and routing derive from the contract only, paths kept sorted, check `gopad-api routes`),
   problem codes, cursor pagination, idempotency keys on unsafe creates, `202` plus an operation
   resource for long work. Contract first, then generation.
 - **Data** — tables and columns, one table and one index per migration, expand then contract so a

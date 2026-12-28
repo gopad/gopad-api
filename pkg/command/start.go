@@ -245,19 +245,25 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 		}
 	}
 
+	handler, err := router.Server(
+		cfg,
+		registry,
+		identity,
+		uploads,
+		storage,
+	)
+
+	if err != nil {
+		common.Fail(err, "Failed to setup router")
+	}
+
 	gr := run.Group{}
 	setupReload(registry, &gr)
 
 	{
 		server := &http.Server{
-			Addr: cfg.Server.Addr,
-			Handler: router.Server(
-				cfg,
-				registry,
-				identity,
-				uploads,
-				storage,
-			),
+			Addr:         cfg.Server.Addr,
+			Handler:      handler,
 			ReadTimeout:  5 * time.Second,
 			WriteTimeout: 10 * time.Second,
 		}

@@ -17,6 +17,7 @@ import (
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/upload"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 //go:generate oapi-codegen --config=config.yaml ../../../openapi/v1.yaml
@@ -41,13 +42,23 @@ func New(
 	uploads upload.Upload,
 	storage *store.Store,
 ) *API {
-	return &API{
+	api := &API{
 		config:   cfg,
 		registry: registry,
 		identity: identity,
 		uploads:  uploads,
 		storage:  storage,
 	}
+
+	if registry != nil {
+		api.authzErrors = registry.RegisterCounter(prometheus.NewCounterVec(prometheus.CounterOpts{
+			Namespace: registry.Namespace,
+			Name:      "authz_check_errors_total",
+			Help:      "Total number of authorization checks that could not be decided, by relation.",
+		}, []string{"relation"}))
+	}
+
+	return api
 }
 
 // API provides the http.Handler for the OpenAPI implementation.
@@ -57,6 +68,8 @@ type API struct {
 	identity *authn.Authn
 	uploads  upload.Upload
 	storage  *store.Store
+
+	authzErrors *prometheus.CounterVec
 }
 
 // RenderNotify is a helper to set a correct status for notifications.
@@ -71,33 +84,6 @@ func (a *API) RenderNotify(w http.ResponseWriter, r *http.Request, notify Notifi
 		r,
 		notify,
 	)
-}
-
-// AllowAdminAccessOnly defines a middleware to check permissions.
-func (a *API) AllowAdminAccessOnly(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := r.Context()
-		principal := current.GetUser(ctx)
-
-		if principal == nil {
-			render.JSON(w, r, Notification{
-				Message: ToPtr("Only admins can access this resource"),
-				Status:  ToPtr(http.StatusForbidden),
-			})
-
-			return
-		}
-
-		if principal.Admin {
-			next.ServeHTTP(w, r.WithContext(ctx))
-			return
-		}
-
-		render.JSON(w, r, Notification{
-			Message: ToPtr("Only admins can access this resource"),
-			Status:  ToPtr(http.StatusForbidden),
-		})
-	})
 }
 
 // Authentication provides the authentication for the OpenAPI filter.

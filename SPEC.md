@@ -496,10 +496,27 @@ with the code; `pkg/authz` tests run the engine against it.
 
 ### 6.2 Enforcement
 
-- Each OpenAPI operation carries `x-authz: { object, relation }` (the object id
-  is derived from path parameters). A middleware calls `Check` and fails closed
-  on any error (`403`, or `503` when OpenFGA is unreachable, never an implicit
-  allow).
+- Each OpenAPI operation carries an `x-authz` rule, and the route table is the
+  contract: `pkg/router` registers every operation from the generated
+  interface and `pkg/api/v1/authorize.go` enforces the rule around it, a test
+  fails for an operation without one. The vocabulary:
+
+  ```yaml
+  x-authz: {relation: admin, object: "group:{group_id}"}  # path parameter
+  x-authz: {relation: admin, object: "platform:gopad"}    # platform admins
+  x-authz: {relation: .., object: "..", also: [{relation: .., object: ".."}]}  # all must hold
+  x-authz: {authenticated: true}                          # any signed in user
+  x-authz: {authenticated: true, list: group}             # a list the handler scopes
+  x-authz: {public: true}                                 # anyone (with `security: []`)
+  ```
+
+  The subject is `user:<id>`. The records of the path (`group_id`, `user_id`)
+  are loaded into the request context by the same middleware. A denied
+  resource answers `404`, a denied platform operation `403`; a check the
+  backend cannot decide is logged, counted in
+  `<namespace>_authz_check_errors_total{relation}` and denied, never allowed.
+  The `platform` type is answered by the platform admin flag of the user, not
+  by a tuple. `gopad-api routes` prints the table (`--format table|json`).
 - List endpoints use `ListObjects` or filter a candidate set with `BatchCheck`;
   never fetch everything and filter in the client.
 - Authorization decisions use consistency settings appropriate to the call:
@@ -1094,6 +1111,8 @@ Recorded decisions, each reversible until the first stable release.
 | D14 | The chart delivers the configuration as a generated, directory-mounted ConfigMap, never as environment variables; secrets are mounted files referenced as `file://`; every key is `hot` or `restart`, and the process reloads the file with a viper-based watcher that applies `hot` changes and rejects the rest. | Hot reload without a new image and without pods rolling for keys that need no restart; secrets stay out of the file and the pod spec. |
 | D15 | The migrate hook job is the only environment-configured pod of the chart, and the server retries a locked migration. | The hook runs before the ConfigMap and Secrets of the release exist, and replicas starting together must not fail on the migration lock. |
 | D16 | Periodic background work (the cleanup of expired tokens) runs as jobs of `pkg/jobs` on the durable JetStream queue, one enqueue id per period; the commands have no tickers. Tracing (`pkg/tracing`, `tracing.endpoint`, `tracing.sample_ratio`) is part of the baseline. | Several replicas must work a job once, and a job must survive a restart. Redis is no queue driver, it stays for rate limiting only. `/readyz` reports each dependency and always answers 200, `<namespace>_dependency_up` exposes them as metrics. |
+
+| D17 | Routing and authorization derive from `openapi/v1.yaml`: every operation declares `x-authz`, the router is generated from the contract and `pkg/api/v1/authorize.go` is the one enforcement point (2026-12-28). | The hand-written chi tree and its per-route middleware duplicated the contract. |
 
 ---
 

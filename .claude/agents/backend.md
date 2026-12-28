@@ -35,7 +35,7 @@ new framework, dependency or style because the skill suggests one.
 
 ## Rules you must not break
 
-- **Authorization only through `x-authz`**: one enforcement point, fail closed (`403`, or `503` when
+- **Authorization only through `x-authz`**: every operation of `openapi/v1.yaml` declares it (vocabulary in `SPEC.md` 6.2, a test fails otherwise), there is no hand-written route or `Allow*`/`*ToContext` middleware, `gopad-api routes` shows the table; one enforcement point, fail closed (`403`, or `503` when
   OpenFGA is unreachable, never an implicit allow). No inline role checks, no tuple writes from
   handlers: tuples are written through one service and, when they must commit with a domain change,
   through an outbox row in the same transaction. A resource outside the caller's scope answers

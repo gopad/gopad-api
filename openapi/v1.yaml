@@ -26,6 +26,7 @@ paths:
     get:
       summary: "Request the redirect to defined provider"
       operationId: "RequestProvider"
+      x-authz: {public: true}
       tags:
         - "auth"
       parameters:
@@ -55,6 +56,7 @@ paths:
     get:
       summary: "Callback to parse the defined provider"
       operationId: "CallbackProvider"
+      x-authz: {public: true}
       tags:
         - "auth"
       parameters:
@@ -92,6 +94,7 @@ paths:
     get:
       summary: "Fetch the available auth providers"
       operationId: "ListProviders"
+      x-authz: {public: true}
       tags:
         - "auth"
       security: []
@@ -103,6 +106,7 @@ paths:
     post:
       summary: "Retrieve real token after redirect"
       operationId: "RedirectAuth"
+      x-authz: {public: true}
       tags:
         - "auth"
       requestBody:
@@ -122,6 +126,7 @@ paths:
     post:
       summary: "Authenticate an user by credentials"
       operationId: "LoginAuth"
+      x-authz: {public: true}
       tags:
         - "auth"
       requestBody:
@@ -141,6 +146,7 @@ paths:
     get:
       summary: "Refresh an auth token before it expires"
       operationId: "RefreshAuth"
+      x-authz: {authenticated: true}
       tags:
         - "auth"
       responses:
@@ -155,6 +161,7 @@ paths:
     get:
       summary: "Verify validity for an authentication token"
       operationId: "VerifyAuth"
+      x-authz: {authenticated: true}
       tags:
         - "auth"
       responses:
@@ -169,6 +176,7 @@ paths:
     get:
       summary: "Retrieve an unlimited auth token"
       operationId: "TokenProfile"
+      x-authz: {authenticated: true}
       tags:
         - "profile"
       responses:
@@ -183,6 +191,7 @@ paths:
     get:
       summary: "Fetch profile details of the personal account"
       operationId: "ShowProfile"
+      x-authz: {authenticated: true}
       tags:
         - "profile"
       responses:
@@ -196,6 +205,7 @@ paths:
     put:
       summary: "Update your own profile information"
       operationId: "UpdateProfile"
+      x-authz: {authenticated: true}
       tags:
         - "profile"
       requestBody:
@@ -216,6 +226,7 @@ paths:
     get:
       summary: "Fetch all available groups"
       operationId: "ListGroups"
+      x-authz: {authenticated: true, list: group}
       tags:
         - "group"
       parameters:
@@ -235,6 +246,7 @@ paths:
     post:
       summary: "Create a new group"
       operationId: "CreateGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       requestBody:
@@ -255,6 +267,7 @@ paths:
     get:
       summary: "Fetch a specific group"
       operationId: "ShowGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -272,6 +285,7 @@ paths:
     put:
       summary: "Update a specific group"
       operationId: "UpdateGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -295,6 +309,7 @@ paths:
     delete:
       summary: "Delete a specific group"
       operationId: "DeleteGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -315,6 +330,7 @@ paths:
     get:
       summary: "Fetch all users attached to group"
       operationId: "ListGroupUsers"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -337,6 +353,7 @@ paths:
     post:
       summary: "Attach a user to group"
       operationId: "AttachGroupToUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -362,6 +379,7 @@ paths:
     put:
       summary: "Update user perms for group"
       operationId: "PermitGroupUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -387,6 +405,7 @@ paths:
     delete:
       summary: "Unlink a user from group"
       operationId: "DeleteGroupFromUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "group"
       parameters:
@@ -411,6 +430,7 @@ paths:
     get:
       summary: "Fetch all available users"
       operationId: "ListUsers"
+      x-authz: {authenticated: true, list: user}
       tags:
         - "user"
       parameters:
@@ -430,6 +450,7 @@ paths:
     post:
       summary: "Create a new user"
       operationId: "CreateUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       requestBody:
@@ -450,6 +471,7 @@ paths:
     get:
       summary: "Fetch a specific user"
       operationId: "ShowUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -467,6 +489,7 @@ paths:
     put:
       summary: "Update a specific user"
       operationId: "UpdateUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -490,6 +513,7 @@ paths:
     delete:
       summary: "Delete a specific user"
       operationId: "DeleteUser"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -510,6 +534,7 @@ paths:
     get:
       summary: "Fetch all groups attached to user"
       operationId: "ListUserGroups"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -532,6 +557,7 @@ paths:
     post:
       summary: "Attach a group to user"
       operationId: "AttachUserToGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -557,6 +583,7 @@ paths:
     put:
       summary: "Update group perms for user"
       operationId: "PermitUserGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:
@@ -582,6 +609,7 @@ paths:
     delete:
       summary: "Unlink a group from user"
       operationId: "DeleteUserFromGroup"
+      x-authz: {relation: admin, object: "platform:gopad"}
       tags:
         - "user"
       parameters:

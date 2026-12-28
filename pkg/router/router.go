@@ -2,6 +2,7 @@ package router
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"path"
@@ -35,7 +36,9 @@ func Server(
 	identity *authn.Authn,
 	uploads upload.Upload,
 	storage *store.Store,
-) *chi.Mux {
+) (*chi.Mux, error) {
+	var failed error
+
 	mux := chi.NewRouter()
 
 	mux.Use(middleware.Timeout(60 * time.Second))
@@ -96,10 +99,9 @@ func Server(
 			).Server()
 
 			if err != nil {
-				slog.Error(
-					"Failed to linitialize scim server",
-					slog.Any("error", err),
-				)
+				failed = fmt.Errorf("failed to initialize scim server: %w", err)
+
+				return
 			}
 
 			root.Mount("/api/scim/v2", srv)
@@ -109,11 +111,9 @@ func Server(
 			swagger, err := v1.GetSpec()
 
 			if err != nil {
-				slog.Error(
-					"Failed to load openapi spec",
-					slog.Any("error", err),
-					slog.String("version", "v1"),
-				)
+				failed = fmt.Errorf("failed to load openapi spec: %w", err)
+
+				return
 			}
 
 			swagger.Servers = openapi3.Servers{
@@ -160,100 +160,52 @@ func Server(
 				storage,
 			)
 
-			wrapper := v1.ServerInterfaceWrapper{
-				Handler: apiv1,
-				ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-					apiv1.RenderNotify(w, r, v1.Notification{
-						Message: v1.ToPtr(err.Error()),
-						Status:  v1.ToPtr(http.StatusBadRequest),
-					})
-				},
+			authorizer, err := apiv1.Authorizer(
+				swagger,
+				path.Join(
+					cfg.Server.Root,
+					"api",
+					"v1",
+				),
+			)
+
+			if err != nil {
+				failed = fmt.Errorf("failed to load authorization rules: %w", err)
+
+				return
 			}
 
-			r.With(cgmw.OapiRequestValidatorWithOptions(
-				swagger,
-				&cgmw.Options{
-					SilenceServersWarning: true,
-					Options: openapi3filter.Options{
-						AuthenticationFunc: apiv1.Authentication,
+			r.Group(func(r chi.Router) {
+				r.Use(cgmw.OapiRequestValidatorWithOptions(
+					swagger,
+					&cgmw.Options{
+						SilenceServersWarning: true,
+						Options: openapi3filter.Options{
+							AuthenticationFunc: apiv1.Authentication,
+						},
+						ErrorHandler: func(w http.ResponseWriter, message string, statusCode int) {
+							w.Header().Set("Content-Type", "application/json")
+							w.WriteHeader(statusCode)
+
+							_ = json.NewEncoder(w).Encode(v1.Notification{
+								Message: v1.ToPtr(message),
+								Status:  v1.ToPtr(statusCode),
+							})
+						},
 					},
-					ErrorHandler: func(w http.ResponseWriter, message string, statusCode int) {
-						w.Header().Set("Content-Type", "application/json")
-						w.WriteHeader(statusCode)
+				))
 
-						_ = json.NewEncoder(w).Encode(v1.Notification{
-							Message: v1.ToPtr(message),
-							Status:  v1.ToPtr(statusCode),
+				// The route table is the contract: every operation is registered
+				// from the generated interface and authorized by its x-authz.
+				v1.HandlerWithOptions(apiv1, v1.ChiServerOptions{
+					BaseRouter:  r,
+					Middlewares: []v1.MiddlewareFunc{authorizer.Middleware},
+					ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+						apiv1.RenderNotify(w, r, v1.Notification{
+							Message: v1.ToPtr(err.Error()),
+							Status:  v1.ToPtr(http.StatusBadRequest),
 						})
 					},
-				},
-			)).Route("/", func(r chi.Router) {
-				r.Route("/auth", func(r chi.Router) {
-					r.Group(func(r chi.Router) {
-						r.Post("/redirect", wrapper.RedirectAuth)
-						r.Post("/login", wrapper.LoginAuth)
-						r.Get("/refresh", wrapper.RefreshAuth)
-						r.Get("/verify", wrapper.VerifyAuth)
-					})
-
-					r.Group(func(r chi.Router) {
-						r.Get("/providers", wrapper.ListProviders)
-
-						r.Route("/{provider}", func(r chi.Router) {
-							r.Use(render.SetContentType(render.ContentTypeHTML))
-
-							r.Get("/callback", wrapper.CallbackProvider)
-							r.Get("/request", wrapper.RequestProvider)
-						})
-					})
-				})
-
-				r.Route("/profile", func(r chi.Router) {
-					r.Get("/self", wrapper.ShowProfile)
-					r.Put("/self", wrapper.UpdateProfile)
-					r.Get("/token", wrapper.TokenProfile)
-				})
-
-				r.Route("/groups", func(r chi.Router) {
-					r.Get("/", wrapper.ListGroups)
-					r.With(apiv1.AllowAdminAccessOnly).Post("/", wrapper.CreateGroup)
-
-					r.Route("/{group_id}", func(r chi.Router) {
-						r.Use(apiv1.AllowAdminAccessOnly)
-						r.Use(apiv1.GroupToContext)
-
-						r.Get("/", wrapper.ShowGroup)
-						r.Delete("/", wrapper.DeleteGroup)
-						r.Put("/", wrapper.UpdateGroup)
-
-						r.Route("/users", func(r chi.Router) {
-							r.Get("/", wrapper.ListGroupUsers)
-							r.Delete("/", wrapper.DeleteGroupFromUser)
-							r.Post("/", wrapper.AttachGroupToUser)
-							r.Put("/", wrapper.PermitGroupUser)
-						})
-					})
-				})
-
-				r.Route("/users", func(r chi.Router) {
-					r.Get("/", wrapper.ListUsers)
-					r.With(apiv1.AllowAdminAccessOnly).Post("/", wrapper.CreateUser)
-
-					r.Route("/{user_id}", func(r chi.Router) {
-						r.Use(apiv1.AllowAdminAccessOnly)
-						r.Use(apiv1.UserToContext)
-
-						r.Get("/", wrapper.ShowUser)
-						r.Delete("/", wrapper.DeleteUser)
-						r.Put("/", wrapper.UpdateUser)
-
-						r.Route("/groups", func(r chi.Router) {
-							r.Get("/", wrapper.ListUserGroups)
-							r.Delete("/", wrapper.DeleteUserFromGroup)
-							r.Post("/", wrapper.AttachUserToGroup)
-							r.Put("/", wrapper.PermitUserGroup)
-						})
-					})
 				})
 			})
 
@@ -276,7 +228,11 @@ func Server(
 		root.NotFound(handlers.Index())
 	})
 
-	return mux
+	if failed != nil {
+		return nil, failed
+	}
+
+	return mux, nil
 }
 
 // Metrics initializes the routing of metrics and health. The readiness probe
