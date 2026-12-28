@@ -14,6 +14,7 @@ import (
 	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/middleware/current"
 	"github.com/gopad/gopad-api/pkg/model"
+	"github.com/gopad/gopad-api/pkg/queue"
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/upload"
@@ -41,6 +42,7 @@ func New(
 	identity *authn.Authn,
 	uploads upload.Upload,
 	storage *store.Store,
+	broker queue.Broker,
 ) *API {
 	api := &API{
 		config:   cfg,
@@ -48,6 +50,7 @@ func New(
 		identity: identity,
 		uploads:  uploads,
 		storage:  storage,
+		broker:   broker,
 	}
 
 	if registry != nil {
@@ -68,6 +71,7 @@ type API struct {
 	identity *authn.Authn
 	uploads  upload.Upload
 	storage  *store.Store
+	broker   queue.Broker
 
 	authzErrors *prometheus.CounterVec
 }

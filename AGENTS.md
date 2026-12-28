@@ -340,7 +340,7 @@ pkg/
   jobs/             Periodic background jobs on the durable queue
   command/          Cobra sub-command implementations (including `user` for local user CRUD)
   config/           Configuration structs (mapped from env / file)
-  queue/            Broker: notifications (embedded or external NATS) and the durable job queue (JetStream)
+  queue/            Broker: notifications (embedded or external NATS) and the durable job queue (JetStream); `JOBS_DLQ` keeps the jobs that gave up (`dlq.go`, `gopad-api dlq`)
   frontend/         Embeds the compiled frontend assets into the binary
   handler/          HTTP handler wiring
   identicon/        Avatar generation helpers
@@ -589,7 +589,7 @@ baseline in `SPEC.md`, parts of it are still being implemented):
 | `database` | `GOPAD_API_DATABASE_*` | Driver, host, credentials (SQLite by default) |
 | `auth` | `GOPAD_API_AUTH_*` | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `dex.*` |
 | `authz` | `GOPAD_API_AUTHZ_*` | `mode` embedded or external OpenFGA, embedded datastore |
-| `queue` | `GOPAD_API_QUEUE_*` | `driver` embedded or nats; `embedded.path` (default `storage/queue`), `embedded.store` (`file`; `memory` for tests) |
+| `queue` | `GOPAD_API_QUEUE_*` | `driver` embedded or nats; `embedded.path` (default `storage/queue`), `embedded.store` (`file`; `memory` for tests), `dlq_max_age` (default `720h`) |
 | `upload` | `GOPAD_API_UPLOAD_*` | File storage (`file` or `s3`) |
 | `ratelimit` | `GOPAD_API_RATELIMIT_*` | Optional rate limiting (`memory` or `redis`) |
 | `scim` | `GOPAD_API_SCIM_*` | SCIM provisioning |

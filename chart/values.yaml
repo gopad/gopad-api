@@ -456,6 +456,9 @@ config:
     # -- (string) Queue driver, embedded or nats
     driver: embedded
 
+    # -- (string) How long a dead letter is kept before the queue removes it
+    dlq_max_age: 720h
+
     # -- (string) Address of an external queue (nats)
     address: ~
 

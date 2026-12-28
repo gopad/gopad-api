@@ -945,6 +945,13 @@
             "null"
           ]
         },
+        "dlq_max_age": {
+          "description": "How long a dead letter is kept before the queue removes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "driver": {
           "description": "Queue driver: embedded or nats.",
           "enum": [

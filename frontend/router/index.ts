@@ -35,6 +35,12 @@ const routes = [
     component: () => import('../feature/groups/views/Groups.vue'),
     meta: { auth: true, admin: true },
   },
+  {
+    name: 'dead-letters',
+    path: '/admin/dead-letters',
+    component: () => import('../feature/dead-letters/views/DeadLetters.vue'),
+    meta: { auth: true, admin: true },
+  },
 
   {
     path: '/:pathMatch(.*)*',

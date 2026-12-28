@@ -32,6 +32,21 @@ type Broker interface {
 	// returned function stops it. A failing handler gets the job again later.
 	Work(ctx context.Context, name string, handler Handler) (stop func() error, err error)
 
+	// DeadLetters lists up to limit dead letters after the cursor, oldest
+	// first, a cursor of 0 starts at the beginning. Pass the sequence of the
+	// last dead letter to get the next page. The payload is never part of it.
+	DeadLetters(ctx context.Context, limit int, cursor uint64) ([]DeadLetter, error)
+
+	// CountDead returns how many dead letters there are.
+	CountDead(ctx context.Context) (int64, error)
+
+	// RetryDead puts the dead letter back on its queue as a new job and
+	// removes it, ErrDeadLetterNotFound says it is not there (any more).
+	RetryDead(ctx context.Context, seq uint64) error
+
+	// DiscardDead removes a dead letter without retrying it.
+	DiscardDead(ctx context.Context, seq uint64) error
+
 	// Ready reports whether the broker is ready to serve requests.
 	Ready(ctx context.Context) error
 
@@ -42,11 +57,11 @@ type Broker interface {
 // New builds a Broker for the given config, choosing embedded or external
 // mode based on cfg.Driver: nats connects to an
 // external NATS server, embedded runs one in the process.
-func New(cfg config.Queue) (Broker, error) {
+func New(cfg config.Queue, opts ...Option) (Broker, error) {
 	switch cfg.Driver {
 	case "nats":
-		return newExternal(cfg)
+		return newExternal(cfg, opts...)
 	}
 
-	return newEmbedded(cfg)
+	return newEmbedded(cfg, opts...)
 }

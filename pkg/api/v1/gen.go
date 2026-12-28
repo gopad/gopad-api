@@ -59,6 +59,24 @@ func (e SortOrderParam) Valid() bool {
 	}
 }
 
+// Defines values for ListDeadLettersParamsOrder.
+const (
+	ListDeadLettersParamsOrderAsc  ListDeadLettersParamsOrder = "asc"
+	ListDeadLettersParamsOrderDesc ListDeadLettersParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDeadLettersParamsOrder enum.
+func (e ListDeadLettersParamsOrder) Valid() bool {
+	switch e {
+	case ListDeadLettersParamsOrderAsc:
+		return true
+	case ListDeadLettersParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListGroupsParamsOrder.
 const (
 	ListGroupsParamsOrderAsc  ListGroupsParamsOrder = "asc"
@@ -141,6 +159,18 @@ type AuthToken struct {
 type AuthVerify struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 	Username  *string    `json:"username,omitempty"`
+}
+
+// DeadLetter Model to represent a job that gave up, without its payload
+type DeadLetter struct {
+	Attempts int64     `json:"attempts"`
+	Error    string    `json:"error"`
+	FailedAt time.Time `json:"failed_at"`
+	Queue    string    `json:"queue"`
+	Reason   *string   `json:"reason,omitempty"`
+	Sequence uint64    `json:"sequence"`
+	Size     int64     `json:"size"`
+	TraceId  *string   `json:"trace_id,omitempty"`
 }
 
 // Group Model to represent group
@@ -239,6 +269,9 @@ type AuthProviderParam = string
 // AuthStateParam defines model for AuthStateParam.
 type AuthStateParam = string
 
+// DeadLetterSequence defines model for DeadLetterParam.
+type DeadLetterSequence = uint64
+
 // GroupID defines model for GroupParam.
 type GroupID = string
 
@@ -271,6 +304,14 @@ type BadCredentialsError = Notification
 
 // BadRequestError Generic response for errors and validations
 type BadRequestError = Notification
+
+// DeadLettersResponse defines model for DeadLettersResponse.
+type DeadLettersResponse struct {
+	DeadLetters []DeadLetter `json:"dead_letters"`
+	Limit       int64        `json:"limit"`
+	Offset      int64        `json:"offset"`
+	Total       int64        `json:"total"`
+}
 
 // GroupResponse Model to represent group
 type GroupResponse = Group
@@ -429,6 +470,24 @@ type UserGroupPermBody struct {
 	Group string `json:"group"`
 	Perm  string `json:"perm"`
 }
+
+// ListDeadLettersParams defines parameters for ListDeadLetters.
+type ListDeadLettersParams struct {
+	// Sort Sorting column
+	Sort *SortColumnParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order Sorting order
+	Order *ListDeadLettersParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+
+	// Limit Paging limit
+	Limit *PagingLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Paging offset
+	Offset *PagingOffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeadLettersParamsOrder defines parameters for ListDeadLetters.
+type ListDeadLettersParamsOrder string
 
 // LoginAuthJSONBody defines body for LoginAuth for application/json ContentType.
 type LoginAuthJSONBody struct {
@@ -649,6 +708,15 @@ type PermitUserGroupJSONRequestBody PermitUserGroupJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListDeadLetters Fetch the jobs of the queue that gave up
+	// (GET /admin/dead-letters)
+	ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams)
+	// DiscardDeadLetter Discard a dead letter without retrying it
+	// (DELETE /admin/dead-letters/{sequence})
+	DiscardDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence)
+	// RetryDeadLetter Put a dead letter back on its queue as a new job
+	// (POST /admin/dead-letters/{sequence}/retry)
+	RetryDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence)
 	// LoginAuth Authenticate an user by credentials
 	// (POST /auth/login)
 	LoginAuth(w http.ResponseWriter, r *http.Request)
@@ -737,6 +805,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListDeadLetters Fetch the jobs of the queue that gave up
+// (GET /admin/dead-letters)
+func (_ Unimplemented) ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DiscardDeadLetter Discard a dead letter without retrying it
+// (DELETE /admin/dead-letters/{sequence})
+func (_ Unimplemented) DiscardDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RetryDeadLetter Put a dead letter back on its queue as a new job
+// (POST /admin/dead-letters/{sequence}/retry)
+func (_ Unimplemented) RetryDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // LoginAuth Authenticate an user by credentials
 // (POST /auth/login)
@@ -914,6 +1000,130 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListDeadLetters operation middleware
+func (siw *ServerInterfaceWrapper) ListDeadLetters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDeadLettersParams
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDeadLetters(w, r, params)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiscardDeadLetter operation middleware
+func (siw *ServerInterfaceWrapper) DiscardDeadLetter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sequence" -------------
+	var deadLetterSequence DeadLetterSequence
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &deadLetterSequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "uint64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscardDeadLetter(w, r, deadLetterSequence)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryDeadLetter operation middleware
+func (siw *ServerInterfaceWrapper) RetryDeadLetter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sequence" -------------
+	var deadLetterSequence DeadLetterSequence
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sequence", chi.URLParam(r, "sequence"), &deadLetterSequence, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "uint64", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryDeadLetter(w, r, deadLetterSequence)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // LoginAuth operation middleware
 func (siw *ServerInterfaceWrapper) LoginAuth(w http.ResponseWriter, r *http.Request) {
@@ -2004,6 +2214,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/users/{user_id}/groups", wrapper.PermitUserGroup)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/admin/dead-letters", wrapper.ListDeadLetters)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/admin/dead-letters/{sequence}", wrapper.DiscardDeadLetter)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/admin/dead-letters/{sequence}/retry", wrapper.RetryDeadLetter)
+	})
 
 	return r
 }
@@ -2013,62 +2232,68 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

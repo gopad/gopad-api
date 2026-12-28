@@ -35,6 +35,12 @@ import type {
   DeleteUserFromGroupErrors,
   DeleteUserFromGroupResponses,
   DeleteUserResponses,
+  DiscardDeadLetterData,
+  DiscardDeadLetterErrors,
+  DiscardDeadLetterResponses,
+  ListDeadLettersData,
+  ListDeadLettersErrors,
+  ListDeadLettersResponses,
   ListGroupsData,
   ListGroupsErrors,
   ListGroupsResponses,
@@ -66,6 +72,9 @@ import type {
   RefreshAuthResponses,
   RequestProviderData,
   RequestProviderErrors,
+  RetryDeadLetterData,
+  RetryDeadLetterErrors,
+  RetryDeadLetterResponses,
   ShowGroupData,
   ShowGroupErrors,
   ShowGroupResponses,
@@ -707,4 +716,76 @@ export const permitUserGroup = <ThrowOnError extends boolean = false>(
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+
+/**
+ * Fetch the jobs of the queue that gave up
+ */
+export const listDeadLetters = <ThrowOnError extends boolean = false>(
+  options?: Options<ListDeadLettersData, ThrowOnError>
+): RequestResult<
+  ListDeadLettersResponses,
+  ListDeadLettersErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListDeadLettersResponses,
+    ListDeadLettersErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+      { scheme: 'basic', type: 'http' },
+    ],
+    url: '/admin/dead-letters',
+    ...options,
+  })
+
+/**
+ * Discard a dead letter without retrying it
+ */
+export const discardDeadLetter = <ThrowOnError extends boolean = false>(
+  options: Options<DiscardDeadLetterData, ThrowOnError>
+): RequestResult<
+  DiscardDeadLetterResponses,
+  DiscardDeadLetterErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DiscardDeadLetterResponses,
+    DiscardDeadLetterErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+      { scheme: 'basic', type: 'http' },
+    ],
+    url: '/admin/dead-letters/{sequence}',
+    ...options,
+  })
+
+/**
+ * Put a dead letter back on its queue as a new job
+ */
+export const retryDeadLetter = <ThrowOnError extends boolean = false>(
+  options: Options<RetryDeadLetterData, ThrowOnError>
+): RequestResult<
+  RetryDeadLetterResponses,
+  RetryDeadLetterErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RetryDeadLetterResponses,
+    RetryDeadLetterErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+      { scheme: 'basic', type: 'http' },
+    ],
+    url: '/admin/dead-letters/{sequence}/retry',
+    ...options,
   })

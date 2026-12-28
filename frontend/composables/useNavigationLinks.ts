@@ -1,4 +1,4 @@
-import { Group, LayoutDashboard, Users } from 'lucide-vue-next'
+import { Group, LayoutDashboard, Skull, Users } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 export function useNavigationLinks() {
@@ -21,6 +21,11 @@ export function useNavigationLinks() {
           name: 'Groups',
           url: `/admin/groups`,
           icon: Group,
+        },
+        {
+          name: 'Dead letters',
+          url: `/admin/dead-letters`,
+          icon: Skull,
         },
       ],
     }

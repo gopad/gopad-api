@@ -563,7 +563,20 @@ Interface: enqueue with a name, payload, optional delay, unique key and retry po
 | **Broker** (plain pub/sub) | Wake-ups, cancellation requests, cache invalidation, presence and live fan-out, at-most-once | core NATS |
 
 - **Enqueue.** A handler publishes directly when no atomicity is needed. Otherwise it writes an `outbox` row in the same transaction as the domain change; a relay publishes it after commit with the outbox id as the de-duplication key (`Nats-Msg-Id`) and deletes the row once the queue has acknowledged it. Rows live for seconds, so the table stays tiny and jobs add no claim, heartbeat or retention churn to the database. This matters most on SQLite, where the single writer is shared with document persistence.
-- **Consume.** Workers use pull consumers. The ack wait is the lease, a failure is retried with backoff and jitter until `max_deliver` is reached, then the message goes to a dead-letter subject that admins can list and replay. **Handlers must be idempotent.**
+- **Consume.** Workers use pull consumers. The ack wait is the lease, a failure is retried with backoff until `max_deliver` (5) is reached, then the message goes to the dead letters. **Handlers must be idempotent.**
+- **Dead letters.** The stream `JOBS_DLQ` (subjects `dlq.>`, kept for `queue.dlq_max_age`) holds what gave up: a job whose last delivery failed, whose handler returned `queue.Permanent(err)` (no retry helps), or whose worker died without a result (found through the JetStream `MAX_DELIVERIES` advisory of the `JOBS` stream, reason `exhausted its delivery attempts without a result`). The dead letter carries the original payload and the headers `Job-Queue`, `Job-Error` (shortened, credentials removed), `Job-Attempts`, `Job-Failed-At`, `Job-Reason`, `Job-Id` and `traceparent`; a message id per job keeps the worker and the advisory from reporting it twice. The broker lists them (`DeadLetters`, `CountDead`), puts one back on its queue as a new job (`RetryDead`, at least once, repeated retries of one dead letter are dropped) or removes it (`DiscardDead`). Platform admins reach this through `GET /admin/dead-letters`, `POST /admin/dead-letters/{sequence}/retry` and `DELETE /admin/dead-letters/{sequence}` and the "Dead letters" page of the interface (Retry, Cancel); the API never returns a payload, only queue, error, attempts, `failed_at`, `trace_id` and size. `gopad-api dlq list|retry|discard` works on the queue directly (stop the server first with the embedded queue). Metrics: gauge `<namespace>_job_dead_letters` (read at every scrape) and counter `<namespace>_job_dead_letters_total{queue}`.
+
+  Runbook for the alert `<namespace>_job_dead_letters > 0` for 15 minutes:
+
+  ```yaml
+  - alert: GopadDeadLetters
+    expr: gopad_api_job_dead_letters > 0
+    for: 15m
+    annotations:
+      summary: Jobs of the queue gave up and wait for an operator
+  ```
+
+  Look at the list (page or `dlq list`), read `error` and follow `trace_id`, fix the cause, then retry what should run and discard what is obsolete. A dead letter that fails again lands in the dead letters again as a new entry.
 - **Schedules** fire once across replicas: each tick creates the key `(schedule, fire_time)` in a JetStream KV bucket (or a unique outbox row) and only the winner enqueues the job. No leader election.
 - **Reconcile.** Derived state can always be recomputed (`authz rebuild`, cleanup scans), so a lost job heals instead of corrupting data.
 
@@ -827,7 +840,7 @@ combination names the offending key and stops the process.
 | `database` | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options` |
 | `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `session.secret` (signs session and state tokens, generated if empty), `session.expire` (lifetime of a session and its tokens), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`, `client.secret`) |
 | `authz` | `mode` (`embedded`; `external`); embedded datastore `driver`, `address`, `port`, `username`, `password`, `name`, `options` (empty: the main database, SQLite gets its own file); external `api`, `store`, `token`, `tls.*` |
-| `queue` | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`) |
+| `queue` | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`); `dlq_max_age` (`720h`, how long a dead letter is kept) |
 | `upload` | `driver` (`file`; `s3`), `path` (`storage/uploads`), `perms`, `endpoint`, `bucket`, `region`, `access`, `secret`, `pathstyle`, `proxy` |
 | `ratelimit` | `enabled` (`false`), `driver` (`memory`; `redis`), `address`, `username`, `password`, `fail` (`open`; `closed`), per class `<class>.rate` and `<class>.burst` |
 | `scim` | `enabled` (`false`), `token` |
@@ -1113,6 +1126,7 @@ Recorded decisions, each reversible until the first stable release.
 | D16 | Periodic background work (the cleanup of expired tokens) runs as jobs of `pkg/jobs` on the durable JetStream queue, one enqueue id per period; the commands have no tickers. Tracing (`pkg/tracing`, `tracing.endpoint`, `tracing.sample_ratio`) is part of the baseline. | Several replicas must work a job once, and a job must survive a restart. Redis is no queue driver, it stays for rate limiting only. `/readyz` reports each dependency and always answers 200, `<namespace>_dependency_up` exposes them as metrics. |
 
 | D17 | Routing and authorization derive from `openapi/v1.yaml`: every operation declares `x-authz`, the router is generated from the contract and `pkg/api/v1/authorize.go` is the one enforcement point (2026-12-28). | The hand-written chi tree and its per-route middleware duplicated the contract. |
+| D18 | Jobs that exhaust their deliveries or fail permanently are kept in the `JOBS_DLQ` stream (`queue.dlq_max_age`), listed, retried and discarded by platform admins through the API, the interface and `gopad-api dlq` (2026-12-28). | A job that is terminated is lost; an operator must be able to see and replay it. |
 
 ---
 

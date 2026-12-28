@@ -630,6 +630,66 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /admin/dead-letters:
+    get:
+      summary: "Fetch the jobs of the queue that gave up"
+      operationId: "ListDeadLetters"
+      x-authz: {relation: admin, object: "platform:gopad"}
+      tags:
+        - "admin"
+      parameters:
+        - $ref: "#/components/parameters/SortColumnParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/PagingLimitParam"
+        - $ref: "#/components/parameters/PagingOffsetParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/DeadLettersResponse"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /admin/dead-letters/{sequence}:
+    delete:
+      summary: "Discard a dead letter without retrying it"
+      operationId: "DiscardDeadLetter"
+      x-authz: {relation: admin, object: "platform:gopad"}
+      tags:
+        - "admin"
+      parameters:
+        - $ref: "#/components/parameters/DeadLetterParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessMessage"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /admin/dead-letters/{sequence}/retry:
+    post:
+      summary: "Put a dead letter back on its queue as a new job"
+      operationId: "RetryDeadLetter"
+      x-authz: {relation: admin, object: "platform:gopad"}
+      tags:
+        - "admin"
+      parameters:
+        - $ref: "#/components/parameters/DeadLetterParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessMessage"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
 components:
   securitySchemes:
     Header:
@@ -723,6 +783,17 @@ components:
       required: true
       x-example: "group-1"
       x-go-name: "GroupID"
+    DeadLetterParam:
+      in: "path"
+      name: "sequence"
+      description: "The sequence of a dead letter"
+      schema:
+        type: "integer"
+        format: "uint64"
+        minimum: 1
+      required: true
+      x-example: 1
+      x-go-name: "DeadLetterSequence"
     UserParam:
       in: "path"
       name: "user_id"
@@ -1159,6 +1230,31 @@ components:
                 type: "array"
                 items:
                   $ref: "#/components/schemas/User"
+    DeadLettersResponse:
+      description: "A collection of dead letters"
+      content:
+        application/json:
+          schema:
+            type: "object"
+            required:
+              - "total"
+              - "limit"
+              - "offset"
+              - "dead_letters"
+            properties:
+              total:
+                type: integer
+                format: int64
+              limit:
+                type: integer
+                format: int64
+              offset:
+                type: integer
+                format: int64
+              dead_letters:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/DeadLetter"
     UserResponse:
       description: "The details for an user"
       content:
@@ -1308,6 +1404,40 @@ components:
           format: "date-time"
           readOnly: true
 
+    DeadLetter:
+      title: "DeadLetter"
+      description: "Model to represent a job that gave up, without its payload"
+      type: "object"
+      required:
+        - "sequence"
+        - "queue"
+        - "error"
+        - "attempts"
+        - "failed_at"
+        - "size"
+      properties:
+        sequence:
+          type: "integer"
+          format: "uint64"
+          x-go-type: "uint64"
+        queue:
+          type: "string"
+        error:
+          type: "string"
+        reason:
+          type: "string"
+        attempts:
+          type: "integer"
+          format: "int64"
+        failed_at:
+          type: "string"
+          format: "date-time"
+        trace_id:
+          type: "string"
+          x-omitempty: true
+        size:
+          type: "integer"
+          format: "int64"
     User:
       title: "User"
       description: "Model to represent user"

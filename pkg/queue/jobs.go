@@ -7,8 +7,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/gopad/gopad-api/pkg/config"
+	"github.com/gopad/gopad-api/pkg/tracing"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/attribute"
 )
 
 const (
@@ -28,7 +31,8 @@ const (
 	// handed to another worker.
 	jobAckWait = 2 * time.Minute
 
-	// jobMaxDeliver is how often a failing job is tried before it is dropped.
+	// jobMaxDeliver is how often a failing job is tried before it goes to the
+	// dead letters.
 	jobMaxDeliver = 5
 )
 
@@ -46,14 +50,16 @@ func SetRetryDelay(delay time.Duration) {
 type Handler func(ctx context.Context, payload []byte) error
 
 // durable is the durable half of a broker, a work queue on a JetStream
-// stream. The embedded and the external broker both build it from their
-// connection.
+// stream plus the stream of the dead letters. The embedded and the external
+// broker both build it from their connection.
 type durable struct {
-	js jetstream.JetStream
+	js       jetstream.JetStream
+	observer Observer
 }
 
-// newDurable makes sure the stream of the job queues exists.
-func newDurable(ctx context.Context, nc *nats.Conn, storage jetstream.StorageType) (*durable, error) {
+// newDurable makes sure the streams of the job queues and their dead letters
+// exist and watches the jobs that used up their deliveries.
+func newDurable(ctx context.Context, nc *nats.Conn, storage jetstream.StorageType, cfg config.Queue, opts ...Option) (*durable, error) {
 	js, err := jetstream.New(nc)
 
 	if err != nil {
@@ -70,20 +76,62 @@ func newDurable(ctx context.Context, nc *nats.Conn, storage jetstream.StorageTyp
 		return nil, fmt.Errorf("failed to create the stream of the job queues: %w", err)
 	}
 
-	return &durable{js: js}, nil
+	// The window of duplicates cannot be longer than the stream keeps its
+	// messages.
+	window := jobDedupe
+
+	if cfg.DLQMaxAge > 0 && cfg.DLQMaxAge < window {
+		window = cfg.DLQMaxAge
+	}
+
+	if _, err := js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
+		Name:       dlqStream,
+		Subjects:   []string{dlqPrefix + ">"},
+		Retention:  jetstream.LimitsPolicy,
+		Storage:    storage,
+		MaxAge:     cfg.DLQMaxAge,
+		Duplicates: window,
+	}); err != nil {
+		return nil, fmt.Errorf("failed to create the stream of the dead letters: %w", err)
+	}
+
+	settings := &options{}
+
+	for _, opt := range opts {
+		opt(settings)
+	}
+
+	d := &durable{js: js, observer: settings.observer}
+
+	if err := d.watchExhausted(nc); err != nil {
+		return nil, err
+	}
+
+	return d, nil
 }
 
 // Enqueue stores a job durably. A job whose id was enqueued before, inside the
 // last day, is dropped without an error: that is how several replicas that
 // all want the same periodic job end up with one.
 func (d *durable) Enqueue(ctx context.Context, name, id string, payload []byte) error {
-	opts := []jetstream.PublishOpt{}
-
-	if id != "" {
-		opts = append(opts, jetstream.WithMsgID(id))
+	msg := &nats.Msg{
+		Subject: jobPrefix + name,
+		Data:    payload,
+		Header:  nats.Header{},
 	}
 
-	if _, err := d.js.Publish(ctx, jobPrefix+name, payload, opts...); err != nil {
+	if id != "" {
+		msg.Header.Set(headerMsgID, id)
+	}
+
+	carrier := map[string]string{}
+	tracing.Inject(ctx, carrier)
+
+	if parent := carrier[tracing.HeaderTraceParent]; parent != "" {
+		msg.Header.Set(tracing.HeaderTraceParent, parent)
+	}
+
+	if _, err := d.js.PublishMsg(ctx, msg); err != nil {
 		return fmt.Errorf("failed to enqueue job %s: %w", name, err)
 	}
 
@@ -106,7 +154,7 @@ func (d *durable) Work(ctx context.Context, name string, handler Handler) (func(
 	}
 
 	cc, err := consumer.Consume(func(msg jetstream.Msg) {
-		work(name, handler, msg)
+		d.work(name, handler, msg)
 	})
 
 	if err != nil {
@@ -120,10 +168,35 @@ func (d *durable) Work(ctx context.Context, name string, handler Handler) (func(
 	}, nil
 }
 
-// work runs one job and settles the message.
-func work(name string, handler Handler, msg jetstream.Msg) {
+// work runs one job and settles the message. A job that failed its last
+// delivery, or whose handler called the failure permanent, is kept in the
+// dead letters before it is terminated, and when that fails the message stays
+// so that the job is not lost.
+func (d *durable) work(name string, handler Handler, msg jetstream.Msg) {
 	ctx, cancel := context.WithTimeout(context.Background(), jobAckWait)
 	defer cancel()
+
+	ctx = tracing.Extract(ctx, func(key string) string {
+		return msg.Headers().Get(key)
+	})
+
+	var (
+		attempts uint64
+		seq      uint64
+	)
+
+	if meta, err := msg.Metadata(); err == nil {
+		attempts = meta.NumDelivered
+		seq = meta.Sequence.Stream
+	}
+
+	ctx, span := tracing.Start(
+		ctx,
+		"queue.work",
+		attribute.String("queue.name", name),
+		attribute.Int64("queue.attempt", int64(attempts)),
+	)
+	defer span.End()
 
 	err := handler(ctx, msg.Data())
 
@@ -133,25 +206,53 @@ func work(name string, handler Handler, msg jetstream.Msg) {
 		return
 	}
 
+	tracing.Fail(span, err)
+
 	slog.Error(
 		"Failed to work job",
 		slog.Any("error", err),
 		slog.String("job", name),
+		slog.String("trace_id", tracing.TraceID(ctx)),
 	)
 
-	if meta, merr := msg.Metadata(); merr == nil && meta.NumDelivered >= jobMaxDeliver {
-		slog.Error(
-			"Dropped job after too many tries",
-			slog.String("job", name),
-			slog.Uint64("tries", meta.NumDelivered),
-		)
+	last := attempts >= jobMaxDeliver
 
-		_ = msg.Term()
+	if !last && !IsPermanent(err) {
+		_ = msg.NakWithDelay(jobRetryDelay)
 
 		return
 	}
 
-	_ = msg.NakWithDelay(jobRetryDelay)
+	reason := ReasonFailed
+
+	if IsPermanent(err) {
+		reason = ReasonPermanent
+	}
+
+	if derr := d.deadLetter(ctx, name, seq, msg.Data(), nats.Header(msg.Headers()), attempts, reason, shorten(err)); derr != nil {
+		tracing.Fail(span, derr)
+
+		slog.Error(
+			"Failed to keep job in the dead letters",
+			slog.Any("error", derr),
+			slog.String("job", name),
+		)
+
+		// Not lost: the message is delivered again, and when its deliveries
+		// are used up the advisory of the stream dead letters it.
+		_ = msg.NakWithDelay(jobRetryDelay)
+
+		return
+	}
+
+	slog.Error(
+		"Moved job to the dead letters",
+		slog.String("job", name),
+		slog.Uint64("tries", attempts),
+		slog.String("reason", reason),
+	)
+
+	_ = msg.Term()
 }
 
 // ready reports whether the job queues can be used.

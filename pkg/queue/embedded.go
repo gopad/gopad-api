@@ -20,7 +20,7 @@ type embedded struct {
 	nc  *nats.Conn
 }
 
-func newEmbedded(cfg config.Queue) (Broker, error) {
+func newEmbedded(cfg config.Queue, extra ...Option) (Broker, error) {
 	storage := jetstream.FileStorage
 	dir := cfg.Embedded.Path
 
@@ -58,7 +58,7 @@ func newEmbedded(cfg config.Queue) (Broker, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	jobs, err := newDurable(ctx, nc, storage)
+	jobs, err := newDurable(ctx, nc, storage, cfg, extra...)
 
 	if err != nil {
 		nc.Close()

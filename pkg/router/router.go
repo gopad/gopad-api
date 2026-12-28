@@ -22,6 +22,7 @@ import (
 	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/middleware/current"
 	"github.com/gopad/gopad-api/pkg/middleware/header"
+	"github.com/gopad/gopad-api/pkg/queue"
 	"github.com/gopad/gopad-api/pkg/scim"
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/tracing"
@@ -36,6 +37,7 @@ func Server(
 	identity *authn.Authn,
 	uploads upload.Upload,
 	storage *store.Store,
+	broker queue.Broker,
 ) (*chi.Mux, error) {
 	var failed error
 
@@ -158,6 +160,7 @@ func Server(
 				identity,
 				uploads,
 				storage,
+				broker,
 			)
 
 			authorizer, err := apiv1.Authorizer(

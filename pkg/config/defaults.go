@@ -65,8 +65,9 @@ func Defaults() *Config {
 	c.Authz = Authz{Mode: AuthzModeEmbedded, Options: map[string]string{}}
 
 	c.Queue = Queue{
-		Driver:   QueueDriverEmbedded,
-		Embedded: QueueEmbedded{Path: "storage/queue", Store: QueueStoreFile},
+		Driver:    QueueDriverEmbedded,
+		Embedded:  QueueEmbedded{Path: "storage/queue", Store: QueueStoreFile},
+		DLQMaxAge: 720 * time.Hour,
 	}
 
 	c.RateLimit.Driver = RateLimitDriverMemory

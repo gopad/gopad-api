@@ -217,7 +217,7 @@ func TestAuthorizer(t *testing.T) {
 	group := &model.Group{Name: "devs"}
 	require.NoError(t, storage.WithPrincipal(admin).Groups.Create(ctx, group))
 
-	api := New(&config.Config{}, metrics.New(metrics.WithNamespace("test")), nil, nil, storage)
+	api := New(&config.Config{}, metrics.New(metrics.WithNamespace("test")), nil, nil, storage, nil)
 
 	checker.allowed["user:"+owner.ID+" admin group:"+group.ID] = true
 
@@ -285,7 +285,7 @@ func TestAuthorizer(t *testing.T) {
 func TestAuthorizerCountsUndecidableChecks(t *testing.T) {
 	storage := newTestStore(t, &fakeChecker{})
 	registry := metrics.New(metrics.WithNamespace("test"))
-	api := New(&config.Config{}, registry, nil, nil, storage)
+	api := New(&config.Config{}, registry, nil, nil, storage, nil)
 
 	user := &model.User{Username: "owner", Email: "owner@example.com", Password: "secret", Active: true}
 	require.NoError(t, storage.Users.Create(context.Background(), user))
@@ -317,7 +317,7 @@ func TestAuthorizerCountsUndecidableChecks(t *testing.T) {
 
 func TestAuthorizerUnknownOperationFailsClosed(t *testing.T) {
 	storage := newTestStore(t, &fakeChecker{})
-	api := New(&config.Config{}, nil, nil, nil, storage)
+	api := New(&config.Config{}, nil, nil, nil, storage, nil)
 
 	authorizer, err := api.Authorizer(&openapi3.T{Paths: openapi3.NewPaths()}, "/api/v1")
 	require.NoError(t, err)

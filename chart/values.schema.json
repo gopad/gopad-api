@@ -905,6 +905,10 @@
               ],
               "description": "Queue driver, embedded or nats"
             },
+            "dlq_max_age": {
+              "type": "string",
+              "description": "How long a dead letter is kept before the queue removes it"
+            },
             "address": {
               "type": [
                 "string",

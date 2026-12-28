@@ -42,7 +42,7 @@ func TestServerRoutesTheContract(t *testing.T) {
 	_, err = storage.Migrate(context.Background())
 	require.NoError(t, err)
 
-	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), nil, uploads, storage)
+	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), nil, uploads, storage, nil)
 	require.NoError(t, err)
 
 	tests := []struct {
