@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -103,4 +104,20 @@ func TestValidateConnectors(t *testing.T) {
 	problems := strings.Join(validateConnectors([]AuthDexConnector{{Type: "github", ID: "a"}, {Type: "ldap", ID: "a"}, {ID: "c"}}), ";")
 	assert.Contains(t, problems, "not unique")
 	assert.Contains(t, problems, "type is required")
+}
+
+func TestValidateDexExpiry(t *testing.T) {
+	cfg := valid(t)
+	require.NoError(t, cfg.Validate())
+
+	cfg.Auth.Dex.Expiry.IDTokens = 0
+	require.ErrorContains(t, cfg.Validate(), "auth.dex.expiry.id_tokens must be positive")
+
+	cfg = valid(t)
+	cfg.Auth.Dex.Expiry.RefreshIdle = 48 * time.Hour
+	cfg.Auth.Dex.Expiry.RefreshAbsolute = 24 * time.Hour
+	require.ErrorContains(t, cfg.Validate(), "refresh_idle must not exceed")
+
+	cfg.Auth.Dex.Expiry.RefreshAbsolute = 48 * time.Hour
+	require.NoError(t, cfg.Validate())
 }

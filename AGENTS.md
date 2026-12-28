@@ -578,7 +578,7 @@ baseline in `SPEC.md`, parts of it are still being implemented):
 |---|---|---|
 | `server` | `GOPAD_API_SERVER_*` | HTTP listen address, public URL (`host`), TLS, frontend path, trusted proxies, `replicas` (chart hint), `strict` (refuse unsafe combinations) |
 | `database` | `GOPAD_API_DATABASE_*` | Driver, host, credentials (SQLite by default) |
-| `auth` | `GOPAD_API_AUTH_*` | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `token.max_lifetime` of access tokens, `dex.*` |
+| `auth` | `GOPAD_API_AUTH_*` | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `token.max_lifetime` of access tokens, `dex.expiry.*` (session lifetime of the embedded Dex, ignored with external), `dex.*` |
 | `authz` | `GOPAD_API_AUTHZ_*` | `mode` embedded or external OpenFGA, embedded datastore |
 | `queue` | `GOPAD_API_QUEUE_*` | `driver` embedded or nats; `embedded.path` (default `storage/queue`), `embedded.store` (`file`; `memory` for tests), `dlq_max_age` (default `720h`) |
 | `upload` | `GOPAD_API_UPLOAD_*` | File storage (`file` or `s3`) |
