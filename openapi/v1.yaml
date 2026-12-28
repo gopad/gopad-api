@@ -817,11 +817,11 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: "A token of the identity provider or an access token (gpt_...) in the X-API-Key header, told apart by the gpt_ prefix. Passwords are never accepted."
+      description: "An access token of a user or service account (starts with gpt_) or the access token of the identity provider (OpenID Connect), never a password"
     Bearer:
       type: http
       scheme: bearer
-      description: "A token of the identity provider or an access token (gpt_...) as bearer token, told apart by the gpt_ prefix. Passwords are never accepted."
+      description: "An access token of a user or service account (starts with gpt_) or the access token of the identity provider (OpenID Connect), never a password"
 
   parameters:
     SearchQueryParam:

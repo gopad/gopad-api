@@ -11,6 +11,31 @@ import (
 	"github.com/gopad/gopad-api/pkg/store"
 )
 
+// PlatformObject is the object of the rules that only platform admins pass.
+const PlatformObject = "platform:gopad"
+
+// ruleObjectTypes are the record types a rule may name and their relations,
+// the types of the authorization model.
+var ruleObjectTypes = map[string][]string{
+	"group": {model.OwnerPerm, model.AdminPerm, model.UserPerm},
+}
+
+// mutatingReads are operations that change state although they are GETs.
+var mutatingReads = map[string]bool{}
+
+// recordID returns the id of the loaded record of the given type, or the one
+// of the path when it is none: a path may name a record by its slug, the
+// relationship tuples always hold the id.
+func (a *API) recordID(ctx context.Context, kind, fallback string) string {
+	if kind == "group" {
+		if record := a.GroupFromContext(ctx); record != nil {
+			return record.ID
+		}
+	}
+
+	return fallback
+}
+
 // resource describes how the record of one path parameter is loaded.
 type resource struct {
 	name     string
@@ -31,13 +56,13 @@ func (a *API) resourceFor(_ context.Context, param string) (*resource, bool) {
 			return a.storage.Users.ShowServiceAccount(ctx, id)
 		}}, true
 	case "user_id":
+		// User routes address people only, service accounts are reached
+		// through their own routes and a user route answers 404 for them.
 		return &resource{"user", userContext, store.ErrUserNotFound, func(ctx context.Context, id string) (any, error) {
 			record, err := a.storage.Users.Show(ctx, id)
 
-			// Service accounts have their own routes, a person's route does
-			// not reach them.
 			if err == nil && record.Kind == model.UserKindService {
-				return record, store.ErrUserNotFound
+				return nil, store.ErrUserNotFound
 			}
 
 			return record, err

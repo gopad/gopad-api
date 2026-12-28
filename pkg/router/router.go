@@ -30,7 +30,8 @@ import (
 	cgmw "github.com/oapi-codegen/nethttp-middleware"
 )
 
-// Server initializes the routing of the server.
+// Server initializes the routing of the server. It fails when the contract or
+// its authorization rules cannot be loaded, the caller must not serve then.
 func Server(
 	cfg *config.Config,
 	registry *metrics.Metrics,
@@ -41,8 +42,6 @@ func Server(
 	storage *store.Store,
 	broker queue.Broker,
 ) (*chi.Mux, error) {
-	var failed error
-
 	mux := chi.NewRouter()
 
 	mux.Use(middleware.Timeout(60 * time.Second))
@@ -83,6 +82,34 @@ func Server(
 	mux.Use(render.SetContentType(render.ContentTypeJSON))
 	mux.Use(current.Middleware)
 
+	var scimServer http.Handler
+
+	if cfg.Scim.Enabled {
+		srv, err := scim.New(
+			scim.WithRoot(path.Join(cfg.Server.Root, "api", "scim", "v2")),
+			scim.WithStore(storage.Handle()),
+			scim.WithConfig(cfg.Scim),
+		).Server()
+
+		if err != nil {
+			return nil, fmt.Errorf("failed to initialize the scim server: %w", err)
+		}
+
+		scimServer = srv
+	}
+
+	swagger, err := v1.GetSpec()
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to load the openapi spec: %w", err)
+	}
+
+	operations, err := v1.LoadOperations(swagger)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to load the authorization of the openapi spec: %w", err)
+	}
+
 	mux.Route(cfg.Server.Root, func(root chi.Router) {
 		if dex != nil {
 			// The embedded issuer answers below its own path, the one of its
@@ -91,42 +118,11 @@ func Server(
 			root.Handle("/dex/*", dex)
 		}
 
-		if cfg.Scim.Enabled {
-			srv, err := scim.New(
-				scim.WithRoot(
-					path.Join(
-						cfg.Server.Root,
-						"api",
-						"scim",
-						"v2",
-					),
-				),
-				scim.WithStore(
-					storage.Handle(),
-				),
-				scim.WithConfig(
-					cfg.Scim,
-				),
-			).Server()
-
-			if err != nil {
-				failed = fmt.Errorf("failed to initialize scim server: %w", err)
-
-				return
-			}
-
-			root.Mount("/api/scim/v2", srv)
+		if scimServer != nil {
+			root.Mount("/api/scim/v2", scimServer)
 		}
 
 		root.Route("/api/v1", func(r chi.Router) {
-			swagger, err := v1.GetSpec()
-
-			if err != nil {
-				failed = fmt.Errorf("failed to load openapi spec: %w", err)
-
-				return
-			}
-
 			swagger.Servers = openapi3.Servers{
 				{
 					URL: path.Join(
@@ -172,14 +168,6 @@ func Server(
 				storage,
 				broker,
 			)
-
-			operations, err := v1.LoadOperations(swagger)
-
-			if err != nil {
-				failed = fmt.Errorf("failed to load authorization rules: %w", err)
-
-				return
-			}
 
 			authorizer := apiv1.Authorizer(
 				operations,
@@ -242,10 +230,6 @@ func Server(
 		root.Handle("/assets/*", handlers.Assets())
 		root.NotFound(handlers.Index())
 	})
-
-	if failed != nil {
-		return nil, failed
-	}
 
 	return mux, nil
 }
