@@ -50,6 +50,12 @@ func ToPtr[T any](v T) *T {
 
 // FromPtr transform input from pointer.
 func FromPtr[T any](v *T) T {
+	if v == nil {
+		var zero T
+
+		return zero
+	}
+
 	return *v
 }
 
