@@ -50,7 +50,7 @@ export const useAccessTokensStore = defineStore('accessTokens', () => {
         return false
       }
 
-      secret.value = data.secret
+      secret.value = data.token
     } catch (e) {
       error.value =
         e instanceof Error ? e.message : 'Failed to create the access token'

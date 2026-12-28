@@ -95,7 +95,7 @@ describe('useServiceAccountsStore', () => {
 
   it('manages the tokens of the selected account', async () => {
     api.createServiceAccountToken.mockResolvedValue({
-      data: { token: {}, secret: 'gpt_sat_secret' },
+      data: { token: 'gpt_sat_secret' },
     })
     api.deleteServiceAccountToken.mockResolvedValue({ data: {} })
 

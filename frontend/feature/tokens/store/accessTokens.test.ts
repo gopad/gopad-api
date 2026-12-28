@@ -60,7 +60,7 @@ describe('useAccessTokensStore', () => {
 
   it('creates a token and keeps its secret until dismissed', async () => {
     createProfileToken.mockResolvedValue({
-      data: { token, secret: 'gpt_pat_secret' },
+      data: { ...token, token: 'gpt_pat_secret' },
     })
 
     const store = useAccessTokensStore()

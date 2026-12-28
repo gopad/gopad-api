@@ -96,9 +96,6 @@ import type {
   ShowProfileData,
   ShowProfileErrors,
   ShowProfileResponses,
-  ShowServiceAccountData,
-  ShowServiceAccountErrors,
-  ShowServiceAccountResponses,
   ShowUserData,
   ShowUserErrors,
   ShowUserResponses,
@@ -191,7 +188,7 @@ export const updateProfile = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Fetch the access tokens of the personal account
+ * Fetch the access tokens of the current user
  */
 export const listProfileTokens = <ThrowOnError extends boolean = false>(
   options?: Options<ListProfileTokensData, ThrowOnError>
@@ -214,7 +211,7 @@ export const listProfileTokens = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Create an access token for the personal account
+ * Create an access token for the current user
  */
 export const createProfileToken = <ThrowOnError extends boolean = false>(
   options: Options<CreateProfileTokenData, ThrowOnError>
@@ -241,7 +238,7 @@ export const createProfileToken = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Revoke an access token of the personal account
+ * Revoke an access token of the current user
  */
 export const deleteProfileToken = <ThrowOnError extends boolean = false>(
   options: Options<DeleteProfileTokenData, ThrowOnError>
@@ -670,9 +667,9 @@ export const permitUserGroup = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Fetch the jobs of the queue that gave up
+ * Fetch all dead letters of the job queue
  *
- * Sorting by sequence or failed_at pages straight through the stream, newest first with order desc. Any other sort column loads at most the 5000 oldest dead letters into memory and sorts them there.
+ * Without a sort or with the sort failed_at the queue is read in the order the jobs failed, oldest first or newest first by order, and a page reads no more than the entries it skips and returns. Any other sort (queue, attempts) loads at most the first 5000 entries of the queue into memory, sorts them and pages them, the total is then the number of entries loaded.
  */
 export const listDeadLetters = <ThrowOnError extends boolean = false>(
   options?: Options<ListDeadLettersData, ThrowOnError>
@@ -695,7 +692,7 @@ export const listDeadLetters = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Discard a dead letter without retrying it
+ * Discard a dead letter for good
  */
 export const discardDeadLetter = <ThrowOnError extends boolean = false>(
   options: Options<DiscardDeadLetterData, ThrowOnError>
@@ -791,7 +788,7 @@ export const createServiceAccount = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Delete a specific service account
+ * Delete a service account and its tokens
  */
 export const deleteServiceAccount = <ThrowOnError extends boolean = false>(
   options: Options<DeleteServiceAccountData, ThrowOnError>
@@ -814,30 +811,7 @@ export const deleteServiceAccount = <ThrowOnError extends boolean = false>(
   })
 
 /**
- * Fetch a specific service account
- */
-export const showServiceAccount = <ThrowOnError extends boolean = false>(
-  options: Options<ShowServiceAccountData, ThrowOnError>
-): RequestResult<
-  ShowServiceAccountResponses,
-  ShowServiceAccountErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ShowServiceAccountResponses,
-    ShowServiceAccountErrors,
-    ThrowOnError
-  >({
-    security: [
-      { name: 'X-API-Key', type: 'apiKey' },
-      { scheme: 'bearer', type: 'http' },
-    ],
-    url: '/service-accounts/{service_account_id}',
-    ...options,
-  })
-
-/**
- * Update a specific service account
+ * Update a service account
  */
 export const updateServiceAccount = <ThrowOnError extends boolean = false>(
   options: Options<UpdateServiceAccountData, ThrowOnError>

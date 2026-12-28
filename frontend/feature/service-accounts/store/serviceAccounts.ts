@@ -154,7 +154,7 @@ export const useServiceAccountsStore = defineStore('serviceAccounts', () => {
       return false
     }
 
-    secret.value = data.secret
+    secret.value = data.token
 
     await loadTokens()
 

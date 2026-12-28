@@ -63,16 +63,12 @@ export type Group = {
 /**
  * AccessToken
  *
- * Model to represent an access token, without its secret
+ * An access token without its secret
  */
 export type AccessToken = {
   id: string
   name: string
-  /**
-   * The non-secret start of the token, to recognize it
-   */
   prefix: string
-  kind: 'personal' | 'service'
   scope: 'read' | 'write'
   expires_at?: string
   last_used_at?: string
@@ -82,17 +78,16 @@ export type AccessToken = {
 /**
  * AccessTokenCreated
  *
- * Model of a new access token with its secret, which is never shown again
+ * An access token including its secret, which is never shown again
  */
-export type AccessTokenCreated = {
-  token: AccessToken
-  secret: string
+export type AccessTokenCreated = AccessToken & {
+  token: string
 }
 
 /**
  * ServiceAccount
  *
- * Model to represent a service account
+ * A non-interactive user for automation
  */
 export type ServiceAccount = {
   id: string
@@ -106,16 +101,16 @@ export type ServiceAccount = {
 /**
  * DeadLetter
  *
- * Model to represent a job that gave up, without its payload
+ * A job of the queue that could not be worked, without its payload
  */
 export type DeadLetter = {
   sequence: number
   queue: string
   error: string
-  reason?: string
   attempts: number
   failed_at: string
   trace_id?: string
+  message_id?: string
   size: number
 }
 
@@ -281,10 +276,10 @@ export type GroupParam = string
 /**
  * An access token identifier
  */
-export type TokenParam = string
+export type AccessTokenParam = string
 
 /**
- * A service account identifier or name
+ * A service account identifier or username
  */
 export type ServiceAccountParam = string
 
@@ -303,13 +298,7 @@ export type UserParam = string
  */
 export type CreateAccessTokenBody = {
   name: string
-  /**
-   * read lets the token read only, write lets it do what its owner may do
-   */
   scope?: 'read' | 'write'
-  /**
-   * Defaults to the longest lifetime the server allows
-   */
   expires_at?: string
 }
 
@@ -322,7 +311,7 @@ export type CreateServiceAccountBody = {
 }
 
 /**
- * The service account fields to update
+ * The service account to update
  */
 export type UpdateServiceAccountBody = {
   fullname?: string
@@ -510,24 +499,7 @@ export type UpdateProfileResponse =
 export type ListProfileTokensData = {
   body?: never
   path?: never
-  query?: {
-    /**
-     * Sorting column
-     */
-    sort?: string
-    /**
-     * Sorting order
-     */
-    order?: 'asc' | 'desc'
-    /**
-     * Paging limit
-     */
-    limit?: number
-    /**
-     * Paging offset
-     */
-    offset?: number
-  }
+  query?: never
   url: '/profile/tokens'
 }
 
@@ -550,9 +522,6 @@ export type ListProfileTokensResponses = {
    * A collection of access tokens
    */
   200: {
-    total: number
-    limit: number
-    offset: number
     tokens: Array<AccessToken>
   }
 }
@@ -572,10 +541,6 @@ export type CreateProfileTokenData = {
 
 export type CreateProfileTokenErrors = {
   /**
-   * Failed to parse request
-   */
-  400: Notification
-  /**
    * User is not authorized
    */
   403: Notification
@@ -594,7 +559,7 @@ export type CreateProfileTokenError =
 
 export type CreateProfileTokenResponses = {
   /**
-   * The access token that was created, the secret is shown only here
+   * A new access token, the secret is shown only here
    */
   200: AccessTokenCreated
 }
@@ -1575,6 +1540,10 @@ export type ListDeadLettersData = {
 
 export type ListDeadLettersErrors = {
   /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
    * User is not authorized
    */
   403: Notification
@@ -1664,10 +1633,6 @@ export type RetryDeadLetterErrors = {
    */
   404: Notification
   /**
-   * Failed to validate request
-   */
-  422: Notification
-  /**
    * Some internal server error
    */
   500: Notification
@@ -1755,10 +1720,6 @@ export type CreateServiceAccountData = {
 
 export type CreateServiceAccountErrors = {
   /**
-   * Failed to parse request
-   */
-  400: Notification
-  /**
    * User is not authorized
    */
   403: Notification
@@ -1777,7 +1738,7 @@ export type CreateServiceAccountError =
 
 export type CreateServiceAccountResponses = {
   /**
-   * The details for a service account
+   * A service account
    */
   200: ServiceAccount
 }
@@ -1789,7 +1750,7 @@ export type DeleteServiceAccountData = {
   body?: never
   path: {
     /**
-     * A service account identifier or name
+     * A service account identifier or username
      */
     service_account_id: string
   }
@@ -1825,54 +1786,14 @@ export type DeleteServiceAccountResponses = {
 export type DeleteServiceAccountResponse =
   DeleteServiceAccountResponses[keyof DeleteServiceAccountResponses]
 
-export type ShowServiceAccountData = {
-  body?: never
-  path: {
-    /**
-     * A service account identifier or name
-     */
-    service_account_id: string
-  }
-  query?: never
-  url: '/service-accounts/{service_account_id}'
-}
-
-export type ShowServiceAccountErrors = {
-  /**
-   * User is not authorized
-   */
-  403: Notification
-  /**
-   * Resource not found
-   */
-  404: Notification
-  /**
-   * Some internal server error
-   */
-  500: Notification
-}
-
-export type ShowServiceAccountError =
-  ShowServiceAccountErrors[keyof ShowServiceAccountErrors]
-
-export type ShowServiceAccountResponses = {
-  /**
-   * The details for a service account
-   */
-  200: ServiceAccount
-}
-
-export type ShowServiceAccountResponse =
-  ShowServiceAccountResponses[keyof ShowServiceAccountResponses]
-
 export type UpdateServiceAccountData = {
   /**
-   * The service account fields to update
+   * The service account to update
    */
   body: UpdateServiceAccountBody
   path: {
     /**
-     * A service account identifier or name
+     * A service account identifier or username
      */
     service_account_id: string
   }
@@ -1881,10 +1802,6 @@ export type UpdateServiceAccountData = {
 }
 
 export type UpdateServiceAccountErrors = {
-  /**
-   * Failed to parse request
-   */
-  400: Notification
   /**
    * User is not authorized
    */
@@ -1908,7 +1825,7 @@ export type UpdateServiceAccountError =
 
 export type UpdateServiceAccountResponses = {
   /**
-   * The details for a service account
+   * A service account
    */
   200: ServiceAccount
 }
@@ -1920,28 +1837,11 @@ export type ListServiceAccountTokensData = {
   body?: never
   path: {
     /**
-     * A service account identifier or name
+     * A service account identifier or username
      */
     service_account_id: string
   }
-  query?: {
-    /**
-     * Sorting column
-     */
-    sort?: string
-    /**
-     * Sorting order
-     */
-    order?: 'asc' | 'desc'
-    /**
-     * Paging limit
-     */
-    limit?: number
-    /**
-     * Paging offset
-     */
-    offset?: number
-  }
+  query?: never
   url: '/service-accounts/{service_account_id}/tokens'
 }
 
@@ -1968,9 +1868,6 @@ export type ListServiceAccountTokensResponses = {
    * A collection of access tokens
    */
   200: {
-    total: number
-    limit: number
-    offset: number
     tokens: Array<AccessToken>
   }
 }
@@ -1985,7 +1882,7 @@ export type CreateServiceAccountTokenData = {
   body: CreateAccessTokenBody
   path: {
     /**
-     * A service account identifier or name
+     * A service account identifier or username
      */
     service_account_id: string
   }
@@ -1994,10 +1891,6 @@ export type CreateServiceAccountTokenData = {
 }
 
 export type CreateServiceAccountTokenErrors = {
-  /**
-   * Failed to parse request
-   */
-  400: Notification
   /**
    * User is not authorized
    */
@@ -2021,7 +1914,7 @@ export type CreateServiceAccountTokenError =
 
 export type CreateServiceAccountTokenResponses = {
   /**
-   * The access token that was created, the secret is shown only here
+   * A new access token, the secret is shown only here
    */
   200: AccessTokenCreated
 }
@@ -2033,7 +1926,7 @@ export type DeleteServiceAccountTokenData = {
   body?: never
   path: {
     /**
-     * A service account identifier or name
+     * A service account identifier or username
      */
     service_account_id: string
     /**
