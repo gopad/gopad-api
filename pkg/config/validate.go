@@ -24,12 +24,12 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	if c.Server.Replicas > 1 && c.Database.Migrate {
-		problem("database.migrate must be false with server.replicas > 1, run the migrations with `gopad-api database migrate`")
-	}
-
 	if c.Server.Replicas < 1 {
 		problem("server.replicas must be at least 1")
+	}
+
+	if c.Server.Replicas > 1 && c.Database.Migrate {
+		problem("database.migrate must be false with server.replicas > 1, run the migrations with `%s-api database migrate`", projectName)
 	}
 
 	oneOf("auth.mode", c.Auth.Mode, AuthModeEmbedded, AuthModeExternal)

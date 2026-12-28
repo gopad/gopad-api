@@ -81,11 +81,16 @@ type Checker interface {
 // embedded engine or a standalone OpenFGA service (external), Driver selects
 // the database engine of the embedded one (sqlite3, mysql, mariadb, postgres,
 // postgresql, the same names config.Database accepts).
+//
+// An embedded engine applies the migrations of its datastore and writes its
+// store and model when it is created. WithoutMigrations turns that off for a
+// server whose migrations run in a job: it waits for the datastore, the store
+// and the model instead, and fails when the time is over.
 func New(cfg config.Authz, opts ...Option) (Checker, error) {
-	var settings options
+	var o options
 
 	for _, opt := range opts {
-		opt(&settings)
+		opt(&o)
 	}
 
 	var (
@@ -96,7 +101,7 @@ func New(cfg config.Authz, opts ...Option) (Checker, error) {
 	if cfg.IsExternal() {
 		checker, err = newExternal(cfg)
 	} else {
-		checker, err = newEmbedded(cfg, settings)
+		checker, err = newEmbedded(cfg, o)
 	}
 
 	if err != nil {
@@ -150,19 +155,18 @@ func batches(tuples []TupleKey) [][]TupleKey {
 	return out
 }
 
-// Option changes how New builds a checker.
-type Option func(*options)
-
 type options struct {
-	skipDatastoreMigration bool
+	wait time.Duration
 }
 
-// WithoutDatastoreMigration leaves the schema of the embedded datastore alone:
-// a migration job owns it (`database migrate`) and the checker only opens it.
-// The store and the model are still bootstrapped, which fails while the schema
-// does not exist yet, so the caller retries.
-func WithoutDatastoreMigration() Option {
+// Option changes how New creates a Checker.
+type Option func(*options)
+
+// WithoutMigrations makes an embedded engine leave its datastore alone and
+// wait up to the given time until the migrations were applied elsewhere, see
+// the database migrate command. It has no effect on an external engine.
+func WithoutMigrations(wait time.Duration) Option {
 	return func(o *options) {
-		o.skipDatastoreMigration = true
+		o.wait = wait
 	}
 }

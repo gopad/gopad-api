@@ -11,6 +11,7 @@ import (
 	"github.com/cenkalti/backoff/v7"
 	"github.com/gopad/gopad-api/pkg/authn"
 	"github.com/gopad/gopad-api/pkg/authn/dex"
+	"github.com/gopad/gopad-api/pkg/authz"
 	"github.com/gopad/gopad-api/pkg/command/common"
 	"github.com/gopad/gopad-api/pkg/command/flags"
 	"github.com/gopad/gopad-api/pkg/config"
@@ -97,7 +98,13 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 		uploads.Info()...,
 	)
 
-	checker, err := newChecker(ctx, cfg)
+	var authzOpts []authz.Option
+
+	if !cfg.Database.Migrate {
+		authzOpts = append(authzOpts, authz.WithoutMigrations(migrationWait))
+	}
+
+	checker, err := authz.New(cfg.Authz, authzOpts...)
 
 	if err != nil {
 		common.Fail(err, "Failed to setup authz")
@@ -169,32 +176,21 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 		common.Fail(err, "Giving up to ping the db")
 	}
 
-	if cfg.Database.Migrate {
-		if _, err := backoff.Retry(
-			ctx,
-			func() (bool, error) {
-				_, err := storage.Migrate(ctx)
-				return err == nil, err
-			},
-			backoff.WithBackOff(backoff.NewExponentialBackOff()),
-			backoff.WithMaxElapsedTime(2*time.Minute),
-			backoff.WithNotify(func(err error, dur time.Duration) {
-				slog.Warn(
-					"Database migration failed",
-					slog.Any("error", err),
-					slog.Duration("retry", dur),
-				)
-			}),
-		); err != nil {
-			common.Fail(err, "Failed to migrate database")
-		}
-	} else if err := waitForMigrations(
+	if err := prepareSchema(
 		ctx,
-		storage.Pending,
+		storeMigrator{
+			migrate: func(ctx context.Context) error {
+				_, err := storage.Migrate(ctx)
+
+				return err
+			},
+			pending: storage.Pending,
+		},
+		cfg.Database.Migrate,
 		migrationWait,
-		migrationInterval,
+		migrationPoll,
 	); err != nil {
-		common.Fail(err, "Database migrations are not applied")
+		common.Fail(err, "Failed to prepare the database schema")
 	}
 
 	var (
