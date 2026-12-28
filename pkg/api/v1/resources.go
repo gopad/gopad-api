@@ -3,10 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/gopad/gopad-api/pkg/model"
 	"github.com/gopad/gopad-api/pkg/store"
 )
@@ -25,112 +22,123 @@ var ruleObjectTypes = map[string][]string{
 // mutatingReads are operations that change state although they are GETs.
 var mutatingReads = map[string]bool{}
 
-// recordID returns the id of the loaded record of the given type, or the one
-// of the path when it is none: a path may name a record by its slug, the
-// relationship tuples always hold the id.
-func (a *API) recordID(ctx context.Context, kind, fallback string) string {
-	switch kind {
-	case "group":
-		if record := a.GroupFromContext(ctx); record != nil {
-			return record.ID
-		}
-	case "workspace":
-		if record := a.WorkspaceFromContext(ctx); record != nil {
-			return record.ID
-		}
-	case "document":
-		if record := a.DocumentFromContext(ctx); record != nil {
-			return record.ID
-		}
-	}
-
-	return fallback
+// lookupOf adapts the show of a store, which finds a record by id or slug, to
+// a Lookup: the record found must carry the value as id or as slug, so a slug
+// that looks like an id never answers for an id. A type without a slug
+// (slugOf nil) is reachable by id only.
+func lookupOf[T any](
+	missing error,
+	show func(ctx context.Context, value string) (*T, error),
+	idOf func(*T) string,
+	slugOf func(*T) string,
+) Lookup {
+	return recordLookup[T]{missing: missing, show: show, idOf: idOf, slugOf: slugOf}
 }
 
-// resource describes how the record of one path parameter is loaded.
-type resource struct {
-	name     string
-	key      contextKey
-	notFound error
-	load     func(ctx context.Context, id string) (any, error)
+type recordLookup[T any] struct {
+	missing error
+	show    func(ctx context.Context, value string) (*T, error)
+	idOf    func(*T) string
+	slugOf  func(*T) string
 }
 
-// resourceFor returns how to load the record a path parameter names.
-func (a *API) resourceFor(ctx context.Context, param string) (*resource, bool) {
-	switch param {
-	case "workspace_id":
-		return &resource{"workspace", workspaceContext, store.ErrWorkspaceNotFound, func(ctx context.Context, id string) (any, error) {
-			return a.storage.Workspaces.Show(ctx, id)
-		}}, true
-	case "document_id":
-		// A document is only found inside the workspace of its path.
-		workspace := a.WorkspaceFromContext(ctx)
-
-		return &resource{"document", documentContext, store.ErrDocumentNotFound, func(ctx context.Context, id string) (any, error) {
-			if workspace == nil {
-				return nil, store.ErrWorkspaceNotFound
-			}
-
-			return a.storage.Documents.Show(ctx, workspace, id)
-		}}, true
-	case "group_id":
-		return &resource{"group", groupContext, store.ErrGroupNotFound, func(ctx context.Context, id string) (any, error) {
-			return a.storage.Groups.Show(ctx, id)
-		}}, true
-	case "service_account_id":
-		return &resource{"service account", serviceAccountContext, store.ErrUserNotFound, func(ctx context.Context, id string) (any, error) {
-			return a.storage.Users.ShowServiceAccount(ctx, id)
-		}}, true
-	case "user_id":
-		// User routes address people only, service accounts are reached
-		// through their own routes and a user route answers 404 for them.
-		return &resource{"user", userContext, store.ErrUserNotFound, func(ctx context.Context, id string) (any, error) {
-			record, err := a.storage.Users.Show(ctx, id)
-
-			if err == nil && record.Kind == model.UserKindService {
-				return nil, store.ErrUserNotFound
-			}
-
-			return record, err
-		}}, true
+func (l recordLookup[T]) find(ctx context.Context, value string, of func(*T) string) (any, string, error) {
+	if of == nil {
+		return nil, "", l.missing
 	}
 
-	return nil, false
+	record, err := l.show(ctx, value)
+
+	if err != nil {
+		return nil, "", err
+	}
+
+	if of(record) != value {
+		return nil, "", l.missing
+	}
+
+	return record, l.idOf(record), nil
 }
 
-// Resources loads the records the path of an operation names, parent first,
-// and puts them into the context for the handler. A record that is missing
-// answers 404, a path parameter without a loader is not an error.
-func (a *API) Resources(ctx context.Context, r *http.Request, op *Operation) (context.Context, int, string) {
-	for _, param := range op.Params {
-		res, ok := a.resourceFor(ctx, param)
+func (l recordLookup[T]) ByID(ctx context.Context, id string) (any, string, error) {
+	return l.find(ctx, id, l.idOf)
+}
 
-		if !ok {
-			continue
-		}
+func (l recordLookup[T]) BySlug(ctx context.Context, slug string) (any, string, error) {
+	return l.find(ctx, slug, l.slugOf)
+}
 
-		id := chi.URLParam(r, param)
-		record, err := res.load(ctx, id)
-
-		if err != nil {
-			if errors.Is(err, res.notFound) || isNotFound(err) {
-				return ctx, http.StatusNotFound, "Failed to find " + res.name
-			}
-
-			slog.Error(
-				"Failed to load "+res.name,
-				slog.Any("error", err),
-				slog.String("operation", op.ID),
-				slog.String("param", param),
-			)
-
-			return ctx, http.StatusInternalServerError, "Failed to load " + res.name
-		}
-
-		ctx = context.WithValue(ctx, res.key, record)
+// resources is the table of this repository: which path parameter names which
+// record, under which object type the relations are asked and how the record
+// is found, below its parents. A type without a slug is reachable by id only.
+func (a *API) resources() []Resource {
+	// failing is the lookup of a record whose parent is missing.
+	failing := func(missing error) Lookup {
+		return lookupOf(missing, func(context.Context, string) (*model.Document, error) {
+			return nil, missing
+		}, func(*model.Document) string { return "" }, nil)
 	}
 
-	return ctx, 0, ""
+	return []Resource{
+		{
+			Param: "group_id", Kind: "group", Name: "group", Key: groupContext, Missing: store.ErrGroupNotFound,
+			Lookup: func(context.Context) Lookup {
+				return lookupOf(store.ErrGroupNotFound, a.storage.Groups.Show,
+					func(r *model.Group) string { return r.ID }, func(r *model.Group) string { return r.Slug })
+			},
+		},
+		{
+			Param: "workspace_id", Kind: "workspace", Name: "workspace", Key: workspaceContext, Missing: store.ErrWorkspaceNotFound,
+			Lookup: func(context.Context) Lookup {
+				return lookupOf(store.ErrWorkspaceNotFound, a.storage.Workspaces.Show,
+					func(r *model.Workspace) string { return r.ID }, func(r *model.Workspace) string { return r.Slug })
+			},
+		},
+		{
+			// A document is only found inside the workspace of its path.
+			Param: "document_id", Kind: "document", Name: "document", Key: documentContext, Missing: store.ErrDocumentNotFound,
+			Lookup: func(ctx context.Context) Lookup {
+				parent := a.WorkspaceFromContext(ctx)
+
+				if parent == nil {
+					return failing(store.ErrDocumentNotFound)
+				}
+
+				return lookupOf(store.ErrDocumentNotFound,
+					func(ctx context.Context, v string) (*model.Document, error) {
+						return a.storage.Documents.Show(ctx, parent, v)
+					},
+					func(r *model.Document) string { return r.ID }, func(r *model.Document) string { return r.Slug })
+			},
+		},
+		{
+			// Service accounts are reached through their own routes only,
+			// their username is their slug.
+			Param: "service_account_id", Name: "service account", Key: serviceAccountContext, Missing: store.ErrUserNotFound,
+			Lookup: func(context.Context) Lookup {
+				return lookupOf(store.ErrUserNotFound, a.storage.Users.ShowServiceAccount,
+					func(r *model.User) string { return r.ID }, func(r *model.User) string { return r.Username })
+			},
+		},
+		{
+			// User routes address people only, a service account is unknown
+			// there. The username is the slug of a user.
+			Param: "user_id", Name: "user", Key: userContext, Missing: store.ErrUserNotFound,
+			Lookup: func(context.Context) Lookup {
+				return lookupOf(store.ErrUserNotFound,
+					func(ctx context.Context, v string) (*model.User, error) {
+						record, err := a.storage.Users.Show(ctx, v)
+
+						if err == nil && record.Kind == model.UserKindService {
+							return nil, store.ErrUserNotFound
+						}
+
+						return record, err
+					},
+					func(r *model.User) string { return r.ID }, func(r *model.User) string { return r.Username })
+			},
+		},
+	}
 }
 
 // isNotFound reports whether the error is one of the not found errors of the

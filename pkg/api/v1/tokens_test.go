@@ -459,3 +459,31 @@ func (c *flakyChecker) ListObjects(ctx context.Context, subject, relation, objec
 
 	return c.Checker.ListObjects(ctx, subject, relation, objectType)
 }
+
+// A path names a record by its id or its slug, the nested ones too, the
+// username being the slug of users and service accounts.
+func TestPathsAcceptIDOrSlug(t *testing.T) {
+	env := newTokenEnv(t)
+	adminJWT := env.session(env.admin)
+	ctx := context.Background()
+
+	group := &model.Group{Name: "Slugged", Slug: "slugged"}
+	require.NoError(t, env.storage.WithPrincipal(env.admin).Groups.Create(ctx, group))
+
+	account, err := env.storage.WithPrincipal(env.admin).Users.CreateServiceAccount(ctx, "bot-slug", "Bot")
+	require.NoError(t, err)
+
+	for _, target := range []string{
+		"/groups/" + group.ID,
+		"/groups/slugged",
+		"/users/" + env.member.ID,
+		"/users/member1",
+		"/service-accounts/" + account.ID + "/tokens",
+		"/service-accounts/bot-slug/tokens",
+	} {
+		require.Equal(t, http.StatusOK, env.do(adminJWT, http.MethodGet, target, nil).Code, target)
+	}
+
+	require.Equal(t, http.StatusNotFound, env.do(adminJWT, http.MethodGet, "/groups/unknown", nil).Code)
+	require.Equal(t, http.StatusNotFound, env.do(adminJWT, http.MethodGet, "/users/bot-slug", nil).Code)
+}

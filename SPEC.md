@@ -534,7 +534,12 @@ the id through `Identify`), then the relation checks with `also` (404 when
 denied, 503 when the backend cannot decide). The rules are validated strictly at
 start and all problems are listed: unknown keys, object types and relations the
 model does not have, path parameters the path lacks, a security that does not
-match `public`, `session` on a public operation. A user route
+match `public`, `session` on a public operation. Paths accept the id or the slug of a record (the username for users and
+service accounts): a value with the shape of an ULID is an id first and a slug
+when no record has it, anything else is a slug; a type without a slug is
+reachable by id only. The shared resolver (`authorize_resolve.go`) does this
+for every type through a lookup and hands the record id to the relation
+checks; `resources.go` holds only the table of this repository. A user route
 (`/users/{user_id}`) only addresses people; a service account id there answers
 404, service accounts are reached through `/service-accounts`. Identifiers of
 every table are 26 character ULIDs. The router returns an error when the contract
