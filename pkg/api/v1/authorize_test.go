@@ -3,6 +3,7 @@ package v1
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -333,6 +334,23 @@ func TestAuthorizerResolvesEveryGeneratedRoute(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestListingAnswersUnavailableWhenTheBackendFails(t *testing.T) {
+	failures := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "failures"}, []string{"relation"})
+	api := &API{failures: failures}
+
+	res := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/workspaces", nil)
+
+	require.False(t, api.undecidable(res, req, errors.New("database is gone")))
+	require.Equal(t, float64(0), testutil.ToFloat64(failures.WithLabelValues("list")))
+
+	err := fmt.Errorf("%w: %w", authz.ErrUndecidable, errors.New("down"))
+
+	require.True(t, api.undecidable(res, req, err))
+	require.Equal(t, http.StatusServiceUnavailable, res.Code)
+	require.Equal(t, float64(1), testutil.ToFloat64(failures.WithLabelValues("list")))
 }
 
 func TestAuthorizerAlsoChecksFailLikeTheFirst(t *testing.T) {

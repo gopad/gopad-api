@@ -257,6 +257,42 @@ func (e ListUserGroupsParamsOrder) Valid() bool {
 	}
 }
 
+// Defines values for ListWorkspacesParamsOrder.
+const (
+	ListWorkspacesParamsOrderAsc  ListWorkspacesParamsOrder = "asc"
+	ListWorkspacesParamsOrderDesc ListWorkspacesParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspacesParamsOrder enum.
+func (e ListWorkspacesParamsOrder) Valid() bool {
+	switch e {
+	case ListWorkspacesParamsOrderAsc:
+		return true
+	case ListWorkspacesParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkspaceDocumentsParamsOrder.
+const (
+	ListWorkspaceDocumentsParamsOrderAsc  ListWorkspaceDocumentsParamsOrder = "asc"
+	ListWorkspaceDocumentsParamsOrderDesc ListWorkspaceDocumentsParamsOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkspaceDocumentsParamsOrder enum.
+func (e ListWorkspaceDocumentsParamsOrder) Valid() bool {
+	switch e {
+	case ListWorkspaceDocumentsParamsOrderAsc:
+		return true
+	case ListWorkspaceDocumentsParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessToken An access token without its secret
 type AccessToken struct {
 	CreatedAt time.Time  `json:"created_at"`
@@ -315,6 +351,21 @@ type DeadLetter struct {
 	Sequence  int64     `json:"sequence"`
 	Size      int64     `json:"size"`
 	TraceID   *string   `json:"trace_id,omitempty"`
+}
+
+// Document Model to represent document
+type Document struct {
+	Content   *string    `json:"content,omitempty"`
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// ID A ULID
+	ID        *string    `json:"id,omitempty"`
+	Slug      *string    `json:"slug,omitempty"`
+	Title     *string    `json:"title,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// WorkspaceID A ULID
+	WorkspaceID *string `json:"workspace_id,omitempty"`
 }
 
 // Group Model to represent group
@@ -414,11 +465,25 @@ type Validation struct {
 	Message *string `json:"message,omitempty"`
 }
 
+// Workspace Model to represent workspace
+type Workspace struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+
+	// ID A ULID
+	ID        *string    `json:"id,omitempty"`
+	Name      *string    `json:"name,omitempty"`
+	Slug      *string    `json:"slug,omitempty"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
 // TokenID defines model for AccessTokenParam.
 type TokenID = string
 
 // DeadLetterParam defines model for DeadLetterParam.
 type DeadLetterParam = int64
+
+// DocumentID defines model for DocumentParam.
+type DocumentID = string
 
 // GroupID defines model for GroupParam.
 type GroupID = string
@@ -443,6 +508,9 @@ type SortOrderParam string
 
 // UserID defines model for UserParam.
 type UserID = string
+
+// WorkspaceID defines model for WorkspaceParam.
+type WorkspaceID = string
 
 // AccessTokenCreatedResponse An access token including its secret, which is never shown again
 type AccessTokenCreatedResponse = AccessTokenCreated
@@ -470,6 +538,17 @@ type DeadLettersResponse struct {
 	Limit       int64        `json:"limit"`
 	Offset      int64        `json:"offset"`
 	Total       int64        `json:"total"`
+}
+
+// DocumentResponse Model to represent document
+type DocumentResponse = Document
+
+// DocumentsResponse defines model for DocumentsResponse.
+type DocumentsResponse struct {
+	Documents []Document `json:"documents"`
+	Limit     int64      `json:"limit"`
+	Offset    int64      `json:"offset"`
+	Total     int64      `json:"total"`
 }
 
 // GroupResponse Model to represent group
@@ -522,6 +601,9 @@ type ServiceAccountsResponse struct {
 // SuccessMessage Generic response for errors and validations
 type SuccessMessage = Notification
 
+// UnavailableError Generic response for errors and validations
+type UnavailableError = Notification
+
 // UserGroupsResponse defines model for UserGroupsResponse.
 type UserGroupsResponse struct {
 	Groups []UserGroup `json:"groups"`
@@ -547,6 +629,17 @@ type UsersResponse struct {
 // ValidationError Generic response for errors and validations
 type ValidationError = Notification
 
+// WorkspaceResponse Model to represent workspace
+type WorkspaceResponse = Workspace
+
+// WorkspacesResponse defines model for WorkspacesResponse.
+type WorkspacesResponse struct {
+	Limit      int64       `json:"limit"`
+	Offset     int64       `json:"offset"`
+	Total      int64       `json:"total"`
+	Workspaces []Workspace `json:"workspaces"`
+}
+
 // CreateAccessTokenBody defines model for CreateAccessTokenBody.
 type CreateAccessTokenBody struct {
 	ExpiresAt *time.Time                  `json:"expires_at,omitempty"`
@@ -556,6 +649,13 @@ type CreateAccessTokenBody struct {
 
 // CreateAccessTokenBodyScope defines model for CreateAccessTokenBody.Scope.
 type CreateAccessTokenBodyScope string
+
+// CreateDocumentBody defines model for CreateDocumentBody.
+type CreateDocumentBody struct {
+	Content *string `json:"content,omitempty"`
+	Slug    *string `json:"slug,omitempty"`
+	Title   *string `json:"title,omitempty"`
+}
 
 // CreateGroupBody defines model for CreateGroupBody.
 type CreateGroupBody struct {
@@ -579,6 +679,12 @@ type CreateUserBody struct {
 	Username *string `json:"username,omitempty"`
 }
 
+// CreateWorkspaceBody defines model for CreateWorkspaceBody.
+type CreateWorkspaceBody struct {
+	Name *string `json:"name,omitempty"`
+	Slug *string `json:"slug,omitempty"`
+}
+
 // GroupUserDropBody defines model for GroupUserDropBody.
 type GroupUserDropBody struct {
 	User string `json:"user"`
@@ -588,6 +694,13 @@ type GroupUserDropBody struct {
 type GroupUserPermBody struct {
 	Perm string `json:"perm"`
 	User string `json:"user"`
+}
+
+// UpdateDocumentBody defines model for UpdateDocumentBody.
+type UpdateDocumentBody struct {
+	Content *string `json:"content,omitempty"`
+	Slug    *string `json:"slug,omitempty"`
+	Title   *string `json:"title,omitempty"`
 }
 
 // UpdateGroupBody defines model for UpdateGroupBody.
@@ -618,6 +731,12 @@ type UpdateUserBody struct {
 	Fullname *string `json:"fullname,omitempty"`
 	Password *string `json:"password,omitempty"`
 	Username *string `json:"username,omitempty"`
+}
+
+// UpdateWorkspaceBody defines model for UpdateWorkspaceBody.
+type UpdateWorkspaceBody struct {
+	Name *string `json:"name,omitempty"`
+	Slug *string `json:"slug,omitempty"`
 }
 
 // UserGroupDropBody defines model for UserGroupDropBody.
@@ -860,6 +979,74 @@ type PermitUserGroupJSONBody struct {
 	Perm  string `json:"perm"`
 }
 
+// ListWorkspacesParams defines parameters for ListWorkspaces.
+type ListWorkspacesParams struct {
+	// Search Search query
+	Search *SearchQueryParam `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Sorting column
+	Sort *SortColumnParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order Sorting order
+	Order *ListWorkspacesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+
+	// Limit Paging limit
+	Limit *PagingLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Paging offset
+	Offset *PagingOffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListWorkspacesParamsOrder defines parameters for ListWorkspaces.
+type ListWorkspacesParamsOrder string
+
+// CreateWorkspaceJSONBody defines body for CreateWorkspace for application/json ContentType.
+type CreateWorkspaceJSONBody struct {
+	Name *string `json:"name,omitempty"`
+	Slug *string `json:"slug,omitempty"`
+}
+
+// UpdateWorkspaceJSONBody defines body for UpdateWorkspace for application/json ContentType.
+type UpdateWorkspaceJSONBody struct {
+	Name *string `json:"name,omitempty"`
+	Slug *string `json:"slug,omitempty"`
+}
+
+// ListWorkspaceDocumentsParams defines parameters for ListWorkspaceDocuments.
+type ListWorkspaceDocumentsParams struct {
+	// Search Search query
+	Search *SearchQueryParam `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Sorting column
+	Sort *SortColumnParam `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Order Sorting order
+	Order *ListWorkspaceDocumentsParamsOrder `form:"order,omitempty" json:"order,omitempty"`
+
+	// Limit Paging limit
+	Limit *PagingLimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Offset Paging offset
+	Offset *PagingOffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListWorkspaceDocumentsParamsOrder defines parameters for ListWorkspaceDocuments.
+type ListWorkspaceDocumentsParamsOrder string
+
+// CreateWorkspaceDocumentJSONBody defines body for CreateWorkspaceDocument for application/json ContentType.
+type CreateWorkspaceDocumentJSONBody struct {
+	Content *string `json:"content,omitempty"`
+	Slug    *string `json:"slug,omitempty"`
+	Title   *string `json:"title,omitempty"`
+}
+
+// UpdateWorkspaceDocumentJSONBody defines body for UpdateWorkspaceDocument for application/json ContentType.
+type UpdateWorkspaceDocumentJSONBody struct {
+	Content *string `json:"content,omitempty"`
+	Slug    *string `json:"slug,omitempty"`
+	Title   *string `json:"title,omitempty"`
+}
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody CreateGroupJSONBody
 
@@ -904,6 +1091,18 @@ type AttachUserToGroupJSONRequestBody AttachUserToGroupJSONBody
 
 // PermitUserGroupJSONRequestBody defines body for PermitUserGroup for application/json ContentType.
 type PermitUserGroupJSONRequestBody PermitUserGroupJSONBody
+
+// CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
+type CreateWorkspaceJSONRequestBody CreateWorkspaceJSONBody
+
+// UpdateWorkspaceJSONRequestBody defines body for UpdateWorkspace for application/json ContentType.
+type UpdateWorkspaceJSONRequestBody UpdateWorkspaceJSONBody
+
+// CreateWorkspaceDocumentJSONRequestBody defines body for CreateWorkspaceDocument for application/json ContentType.
+type CreateWorkspaceDocumentJSONRequestBody CreateWorkspaceDocumentJSONBody
+
+// UpdateWorkspaceDocumentJSONRequestBody defines body for UpdateWorkspaceDocument for application/json ContentType.
+type UpdateWorkspaceDocumentJSONRequestBody UpdateWorkspaceDocumentJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1009,6 +1208,36 @@ type ServerInterface interface {
 	// PermitUserGroup Update group perms for user
 	// (PUT /users/{user_id}/groups)
 	PermitUserGroup(w http.ResponseWriter, r *http.Request, userID UserID)
+	// ListWorkspaces Fetch all available workspaces
+	// (GET /workspaces)
+	ListWorkspaces(w http.ResponseWriter, r *http.Request, params ListWorkspacesParams)
+	// CreateWorkspace Create a new workspace
+	// (POST /workspaces)
+	CreateWorkspace(w http.ResponseWriter, r *http.Request)
+	// DeleteWorkspace Delete a specific workspace
+	// (DELETE /workspaces/{workspace_id})
+	DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ShowWorkspace Fetch a specific workspace
+	// (GET /workspaces/{workspace_id})
+	ShowWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// UpdateWorkspace Update a specific workspace
+	// (PUT /workspaces/{workspace_id})
+	UpdateWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListWorkspaceDocuments Fetch all documents of a workspace
+	// (GET /workspaces/{workspace_id}/documents)
+	ListWorkspaceDocuments(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListWorkspaceDocumentsParams)
+	// CreateWorkspaceDocument Create a new document in a workspace
+	// (POST /workspaces/{workspace_id}/documents)
+	CreateWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteWorkspaceDocument Delete a specific document of a workspace
+	// (DELETE /workspaces/{workspace_id}/documents/{document_id})
+	DeleteWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID)
+	// ShowWorkspaceDocument Fetch a specific document of a workspace
+	// (GET /workspaces/{workspace_id}/documents/{document_id})
+	ShowWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID)
+	// UpdateWorkspaceDocument Update a specific document of a workspace
+	// (PUT /workspaces/{workspace_id}/documents/{document_id})
+	UpdateWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1215,6 +1444,66 @@ func (_ Unimplemented) AttachUserToGroup(w http.ResponseWriter, r *http.Request,
 // PermitUserGroup Update group perms for user
 // (PUT /users/{user_id}/groups)
 func (_ Unimplemented) PermitUserGroup(w http.ResponseWriter, r *http.Request, userID UserID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaces Fetch all available workspaces
+// (GET /workspaces)
+func (_ Unimplemented) ListWorkspaces(w http.ResponseWriter, r *http.Request, params ListWorkspacesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWorkspace Create a new workspace
+// (POST /workspaces)
+func (_ Unimplemented) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteWorkspace Delete a specific workspace
+// (DELETE /workspaces/{workspace_id})
+func (_ Unimplemented) DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ShowWorkspace Fetch a specific workspace
+// (GET /workspaces/{workspace_id})
+func (_ Unimplemented) ShowWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateWorkspace Update a specific workspace
+// (PUT /workspaces/{workspace_id})
+func (_ Unimplemented) UpdateWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkspaceDocuments Fetch all documents of a workspace
+// (GET /workspaces/{workspace_id}/documents)
+func (_ Unimplemented) ListWorkspaceDocuments(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListWorkspaceDocumentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWorkspaceDocument Create a new document in a workspace
+// (POST /workspaces/{workspace_id}/documents)
+func (_ Unimplemented) CreateWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteWorkspaceDocument Delete a specific document of a workspace
+// (DELETE /workspaces/{workspace_id}/documents/{document_id})
+func (_ Unimplemented) DeleteWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ShowWorkspaceDocument Fetch a specific document of a workspace
+// (GET /workspaces/{workspace_id}/documents/{document_id})
+func (_ Unimplemented) ShowWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateWorkspaceDocument Update a specific document of a workspace
+// (PUT /workspaces/{workspace_id}/documents/{document_id})
+func (_ Unimplemented) UpdateWorkspaceDocument(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, documentID DocumentID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2383,6 +2672,408 @@ func (siw *ServerInterfaceWrapper) PermitUserGroup(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListWorkspaces operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspacesParams
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaces(w, r, params)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkspace(w, r)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspace(w, r, workspaceID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShowWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) ShowWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShowWorkspace(w, r, workspaceID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkspace(w, r, workspaceID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspaceDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaceDocuments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspaceDocumentsParams
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "order" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "order", r.URL.Query(), &params.Order, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "order"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "order", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaceDocuments(w, r, workspaceID, params)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkspaceDocument operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkspaceDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkspaceDocument(w, r, workspaceID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkspaceDocument operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspaceDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "document_id" -------------
+	var documentID DocumentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "document_id", chi.URLParam(r, "document_id"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspaceDocument(w, r, workspaceID, documentID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShowWorkspaceDocument operation middleware
+func (siw *ServerInterfaceWrapper) ShowWorkspaceDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "document_id" -------------
+	var documentID DocumentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "document_id", chi.URLParam(r, "document_id"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShowWorkspaceDocument(w, r, workspaceID, documentID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkspaceDocument operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkspaceDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace_id" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace_id", chi.URLParam(r, "workspace_id"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "document_id" -------------
+	var documentID DocumentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "document_id", chi.URLParam(r, "document_id"), &documentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "document_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkspaceDocument(w, r, workspaceID, documentID)
+	}))
+
+	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
+		handler = siw.HandlerMiddlewares[i](handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2543,6 +3234,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/groups/{group_id}/users", wrapper.PermitGroupUser)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/workspaces", wrapper.ListWorkspaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/workspaces", wrapper.CreateWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/workspaces/{workspace_id}", wrapper.DeleteWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/workspaces/{workspace_id}", wrapper.ShowWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/workspaces/{workspace_id}", wrapper.UpdateWorkspace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/workspaces/{workspace_id}/documents", wrapper.ListWorkspaceDocuments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/workspaces/{workspace_id}/documents", wrapper.CreateWorkspaceDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/workspaces/{workspace_id}/documents/{document_id}", wrapper.DeleteWorkspaceDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/workspaces/{workspace_id}/documents/{document_id}", wrapper.ShowWorkspaceDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/workspaces/{workspace_id}/documents/{document_id}", wrapper.UpdateWorkspaceDocument)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users", wrapper.ListUsers)
 	})
 	r.Group(func(r chi.Router) {
@@ -2608,77 +3329,86 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"c7y8Xv57AA==",
+	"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",
+	"GtHVrw0Jtjq3XxyaoIxMvl/C9e36/wcA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

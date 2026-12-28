@@ -357,6 +357,245 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
+  /workspaces:
+    get:
+      summary: "Fetch all available workspaces"
+      operationId: "ListWorkspaces"
+      x-authz:
+        authenticated: true
+        list: "workspace"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/SearchQueryParam"
+        - $ref: "#/components/parameters/SortColumnParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/PagingLimitParam"
+        - $ref: "#/components/parameters/PagingOffsetParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/WorkspacesResponse"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/UnavailableError"
+
+    post:
+      summary: "Create a new workspace"
+      operationId: "CreateWorkspace"
+      x-authz:
+        authenticated: true
+      tags:
+        - "workspace"
+      requestBody:
+        $ref: "#/components/requestBodies/CreateWorkspaceBody"
+      responses:
+        "200":
+          $ref: "#/components/responses/WorkspaceResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /workspaces/{workspace_id}:
+    get:
+      summary: "Fetch a specific workspace"
+      operationId: "ShowWorkspace"
+      x-authz:
+        relation: "user"
+        object: "workspace:{workspace_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/WorkspaceResponse"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      summary: "Update a specific workspace"
+      operationId: "UpdateWorkspace"
+      x-authz:
+        relation: "admin"
+        object: "workspace:{workspace_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+      requestBody:
+        $ref: "#/components/requestBodies/UpdateWorkspaceBody"
+      responses:
+        "200":
+          $ref: "#/components/responses/WorkspaceResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      summary: "Delete a specific workspace"
+      operationId: "DeleteWorkspace"
+      x-authz:
+        relation: "owner"
+        object: "workspace:{workspace_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessMessage"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /workspaces/{workspace_id}/documents:
+    get:
+      summary: "Fetch all documents of a workspace"
+      operationId: "ListWorkspaceDocuments"
+      x-authz:
+        relation: "user"
+        object: "workspace:{workspace_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+        - $ref: "#/components/parameters/SearchQueryParam"
+        - $ref: "#/components/parameters/SortColumnParam"
+        - $ref: "#/components/parameters/SortOrderParam"
+        - $ref: "#/components/parameters/PagingLimitParam"
+        - $ref: "#/components/parameters/PagingOffsetParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/DocumentsResponse"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    post:
+      summary: "Create a new document in a workspace"
+      operationId: "CreateWorkspaceDocument"
+      x-authz:
+        relation: "admin"
+        object: "workspace:{workspace_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+      requestBody:
+        $ref: "#/components/requestBodies/CreateDocumentBody"
+      responses:
+        "200":
+          $ref: "#/components/responses/DocumentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /workspaces/{workspace_id}/documents/{document_id}:
+    get:
+      summary: "Fetch a specific document of a workspace"
+      operationId: "ShowWorkspaceDocument"
+      x-authz:
+        relation: "user"
+        object: "document:{document_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+        - $ref: "#/components/parameters/DocumentParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/DocumentResponse"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      summary: "Update a specific document of a workspace"
+      operationId: "UpdateWorkspaceDocument"
+      x-authz:
+        relation: "admin"
+        object: "document:{document_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+        - $ref: "#/components/parameters/DocumentParam"
+      requestBody:
+        $ref: "#/components/requestBodies/UpdateDocumentBody"
+      responses:
+        "200":
+          $ref: "#/components/responses/DocumentResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      summary: "Delete a specific document of a workspace"
+      operationId: "DeleteWorkspaceDocument"
+      x-authz:
+        relation: "admin"
+        object: "document:{document_id}"
+      tags:
+        - "workspace"
+      parameters:
+        - $ref: "#/components/parameters/WorkspaceParam"
+        - $ref: "#/components/parameters/DocumentParam"
+      responses:
+        "200":
+          $ref: "#/components/responses/SuccessMessage"
+        "403":
+          $ref: "#/components/responses/NotAuthorizedError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
+        "400":
+          $ref: "#/components/responses/BadRequestError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /users:
     get:
       summary: "Fetch all available users"
@@ -880,6 +1119,24 @@ components:
       required: true
       x-example: "group-1"
       x-go-name: "GroupID"
+    WorkspaceParam:
+      in: "path"
+      name: "workspace_id"
+      description: "A workspace identifier or slug"
+      schema:
+        type: "string"
+      required: true
+      x-example: "workspace-1"
+      x-go-name: "WorkspaceID"
+    DocumentParam:
+      in: "path"
+      name: "document_id"
+      description: "A document identifier or slug"
+      schema:
+        type: "string"
+      required: true
+      x-example: "document-1"
+      x-go-name: "DocumentID"
     AccessTokenParam:
       in: "path"
       name: "token_id"
@@ -1022,6 +1279,78 @@ components:
                 x-omitempty: true
                 x-nullable: true
               name:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+    CreateWorkspaceBody:
+      description: "The workspace data to create"
+      required: true
+      content:
+        application/json:
+          schema:
+            type: "object"
+            properties:
+              slug:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              name:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+    UpdateWorkspaceBody:
+      description: "The workspace data to update"
+      required: true
+      content:
+        application/json:
+          schema:
+            type: "object"
+            properties:
+              slug:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              name:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+    CreateDocumentBody:
+      description: "The document data to create"
+      required: true
+      content:
+        application/json:
+          schema:
+            type: "object"
+            properties:
+              slug:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              title:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              content:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+    UpdateDocumentBody:
+      description: "The document data to update"
+      required: true
+      content:
+        application/json:
+          schema:
+            type: "object"
+            properties:
+              slug:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              title:
+                type: "string"
+                x-omitempty: true
+                x-nullable: true
+              content:
                 type: "string"
                 x-omitempty: true
                 x-nullable: true
@@ -1169,6 +1498,13 @@ components:
           schema:
             $ref: "#/components/schemas/Notification"
 
+    UnavailableError:
+      description: "The authorization backend could not decide, try again later"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Notification"
+
     SuccessMessage:
       description: "Plain success message"
       content:
@@ -1258,6 +1594,68 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Group"
+    WorkspacesResponse:
+      description: "A collection of workspaces"
+      content:
+        application/json:
+          schema:
+            type: "object"
+            required:
+              - "total"
+              - "limit"
+              - "offset"
+              - "workspaces"
+            properties:
+              total:
+                type: integer
+                format: int64
+              limit:
+                type: integer
+                format: int64
+              offset:
+                type: integer
+                format: int64
+              workspaces:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Workspace"
+    WorkspaceResponse:
+      description: "The details for a workspace"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Workspace"
+    DocumentsResponse:
+      description: "A collection of documents"
+      content:
+        application/json:
+          schema:
+            type: "object"
+            required:
+              - "total"
+              - "limit"
+              - "offset"
+              - "documents"
+            properties:
+              total:
+                type: integer
+                format: int64
+              limit:
+                type: integer
+                format: int64
+              offset:
+                type: integer
+                format: int64
+              documents:
+                type: "array"
+                items:
+                  $ref: "#/components/schemas/Document"
+    DocumentResponse:
+      description: "The details for a document"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Document"
     GroupUsersResponse:
       description: "A collection of group users"
       content:
@@ -1537,6 +1935,72 @@ components:
           x-omitempty: true
           x-nullable: true
         name:
+          type: "string"
+          x-omitempty: true
+          x-nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+          readOnly: true
+        updated_at:
+          type: "string"
+          format: "date-time"
+          readOnly: true
+
+    Workspace:
+      title: "Workspace"
+      description: "Model to represent workspace"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          minLength: 26
+          maxLength: 26
+          description: "A ULID"
+          x-go-name: "ID"
+        slug:
+          type: "string"
+          x-omitempty: true
+          x-nullable: true
+        name:
+          type: "string"
+          x-omitempty: true
+          x-nullable: true
+        created_at:
+          type: "string"
+          format: "date-time"
+          readOnly: true
+        updated_at:
+          type: "string"
+          format: "date-time"
+          readOnly: true
+
+    Document:
+      title: "Document"
+      description: "Model to represent document"
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          minLength: 26
+          maxLength: 26
+          description: "A ULID"
+          x-go-name: "ID"
+        workspace_id:
+          type: "string"
+          minLength: 26
+          maxLength: 26
+          description: "A ULID"
+          x-go-name: "WorkspaceID"
+        slug:
+          type: "string"
+          x-omitempty: true
+          x-nullable: true
+        title:
+          type: "string"
+          x-omitempty: true
+          x-nullable: true
+        content:
           type: "string"
           x-omitempty: true
           x-nullable: true

@@ -23,3 +23,11 @@ var (
 	// ErrTokenNotFound is returned when a token was not found.
 	ErrTokenNotFound = errors.New("token not found")
 )
+
+var (
+	// ErrWorkspaceNotFound is returned when a workspace was not found.
+	ErrWorkspaceNotFound = errors.New("workspace not found")
+
+	// ErrDocumentNotFound is returned when a document was not found.
+	ErrDocumentNotFound = errors.New("document not found")
+)

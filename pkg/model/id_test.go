@@ -42,7 +42,7 @@ func TestNewIDIsUniqueAndSortableByCreation(t *testing.T) {
 // records lists every model that creates its own identifier on insert.
 func records() []bun.BeforeAppendModelHook {
 	return []bun.BeforeAppendModelHook{
-		&Group{}, &User{}, &UserAuth{}, &UserToken{},
+		&Document{}, &Group{}, &User{}, &UserAuth{}, &UserToken{}, &Workspace{},
 	}
 }
 

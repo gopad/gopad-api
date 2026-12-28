@@ -62,6 +62,9 @@ type Store struct {
 	Groups *Groups
 	Users  *Users
 
+	Workspaces *Workspaces
+	Documents  *Documents
+
 	Tokens *Tokens
 }
 
@@ -87,6 +90,8 @@ func (s *Store) bind() {
 	s.Auth = &Auth{client: s}
 	s.Groups = &Groups{client: s}
 	s.Users = &Users{client: s}
+	s.Workspaces = &Workspaces{client: s}
+	s.Documents = &Documents{client: s}
 	s.Tokens = &Tokens{client: s}
 }
 

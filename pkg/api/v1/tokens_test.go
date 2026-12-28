@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -44,6 +45,7 @@ type tokenEnv struct {
 	member  *model.User
 	issuer  *dex.Embedded
 	api     *API
+	checker *flakyChecker
 }
 
 func newTokenEnv(t *testing.T) *tokenEnv {
@@ -66,6 +68,8 @@ func newTokenEnvWith(t *testing.T, mutate func(*config.Config)) *tokenEnv {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = checker.Close() })
 
+	flaky := &flakyChecker{Checker: checker}
+
 	storage, err := store.NewStore(
 		config.Database{
 			Driver:  "sqlite3",
@@ -75,7 +79,7 @@ func newTokenEnvWith(t *testing.T, mutate func(*config.Config)) *tokenEnv {
 		config.Scim{},
 		config.Encrypt{Passphrase: sessionSecret},
 		nil,
-		checker,
+		flaky,
 	)
 	require.NoError(t, err)
 
@@ -150,7 +154,7 @@ func newTokenEnvWith(t *testing.T, mutate func(*config.Config)) *tokenEnv {
 		require.NoError(t, issuer.SetPassword(ctx, "", user.Username, user.Email, string(hash), false))
 	}
 
-	return &tokenEnv{t: t, storage: storage, router: router, admin: admin, member: member, issuer: issuer, api: api}
+	return &tokenEnv{t: t, storage: storage, router: router, admin: admin, member: member, issuer: issuer, api: api, checker: flaky}
 }
 
 // session signs the user in at the issuer and returns the access token, the
@@ -439,3 +443,19 @@ func (emptyQueue) CountDead(context.Context) (int64, error) { return 0, nil }
 func (emptyQueue) RetryDead(context.Context, uint64) error { return queue.ErrDeadLetterNotFound }
 
 func (emptyQueue) DiscardDead(context.Context, uint64) error { return queue.ErrDeadLetterNotFound }
+
+// flakyChecker delegates to the real checker until it is told that the
+// listing of objects fails, like a backend that is down.
+type flakyChecker struct {
+	authz.Checker
+
+	listFails bool
+}
+
+func (c *flakyChecker) ListObjects(ctx context.Context, subject, relation, objectType string) ([]string, error) {
+	if c.listFails {
+		return nil, errors.New("backend is down")
+	}
+
+	return c.Checker.ListObjects(ctx, subject, relation, objectType)
+}

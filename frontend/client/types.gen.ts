@@ -67,6 +67,43 @@ export type Group = {
 }
 
 /**
+ * Workspace
+ *
+ * Model to represent workspace
+ */
+export type Workspace = {
+  /**
+   * A ULID
+   */
+  id?: string
+  slug?: string
+  name?: string
+  readonly created_at?: string
+  readonly updated_at?: string
+}
+
+/**
+ * Document
+ *
+ * Model to represent document
+ */
+export type Document = {
+  /**
+   * A ULID
+   */
+  id?: string
+  /**
+   * A ULID
+   */
+  workspace_id?: string
+  slug?: string
+  title?: string
+  content?: string
+  readonly created_at?: string
+  readonly updated_at?: string
+}
+
+/**
  * AccessToken
  *
  * An access token without its secret
@@ -228,6 +265,39 @@ export type GroupWritable = {
 }
 
 /**
+ * Workspace
+ *
+ * Model to represent workspace
+ */
+export type WorkspaceWritable = {
+  /**
+   * A ULID
+   */
+  id?: string
+  slug?: string
+  name?: string
+}
+
+/**
+ * Document
+ *
+ * Model to represent document
+ */
+export type DocumentWritable = {
+  /**
+   * A ULID
+   */
+  id?: string
+  /**
+   * A ULID
+   */
+  workspace_id?: string
+  slug?: string
+  title?: string
+  content?: string
+}
+
+/**
  * User
  *
  * Model to represent user
@@ -298,6 +368,16 @@ export type SortOrderParam = 'asc' | 'desc'
 export type GroupParam = string
 
 /**
+ * A workspace identifier or slug
+ */
+export type WorkspaceParam = string
+
+/**
+ * A document identifier or slug
+ */
+export type DocumentParam = string
+
+/**
  * An access token identifier
  */
 export type AccessTokenParam = string
@@ -366,6 +446,40 @@ export type CreateGroupBody = {
 export type UpdateGroupBody = {
   slug?: string
   name?: string
+}
+
+/**
+ * The workspace data to create
+ */
+export type CreateWorkspaceBody = {
+  slug?: string
+  name?: string
+}
+
+/**
+ * The workspace data to update
+ */
+export type UpdateWorkspaceBody = {
+  slug?: string
+  name?: string
+}
+
+/**
+ * The document data to create
+ */
+export type CreateDocumentBody = {
+  slug?: string
+  title?: string
+  content?: string
+}
+
+/**
+ * The document data to update
+ */
+export type UpdateDocumentBody = {
+  slug?: string
+  title?: string
+  content?: string
 }
 
 /**
@@ -1085,6 +1199,507 @@ export type PermitGroupUserResponses = {
 
 export type PermitGroupUserResponse =
   PermitGroupUserResponses[keyof PermitGroupUserResponses]
+
+export type ListWorkspacesData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Search query
+     */
+    search?: string
+    /**
+     * Sorting column
+     */
+    sort?: string
+    /**
+     * Sorting order
+     */
+    order?: 'asc' | 'desc'
+    /**
+     * Paging limit
+     */
+    limit?: number
+    /**
+     * Paging offset
+     */
+    offset?: number
+  }
+  url: '/workspaces'
+}
+
+export type ListWorkspacesErrors = {
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+  /**
+   * The authorization backend could not decide, try again later
+   */
+  503: Notification
+}
+
+export type ListWorkspacesError =
+  ListWorkspacesErrors[keyof ListWorkspacesErrors]
+
+export type ListWorkspacesResponses = {
+  /**
+   * A collection of workspaces
+   */
+  200: {
+    total: number
+    limit: number
+    offset: number
+    workspaces: Array<Workspace>
+  }
+}
+
+export type ListWorkspacesResponse =
+  ListWorkspacesResponses[keyof ListWorkspacesResponses]
+
+export type CreateWorkspaceData = {
+  /**
+   * The workspace data to create
+   */
+  body: CreateWorkspaceBody
+  path?: never
+  query?: never
+  url: '/workspaces'
+}
+
+export type CreateWorkspaceErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Failed to validate request
+   */
+  422: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type CreateWorkspaceError =
+  CreateWorkspaceErrors[keyof CreateWorkspaceErrors]
+
+export type CreateWorkspaceResponses = {
+  /**
+   * The details for a workspace
+   */
+  200: Workspace
+}
+
+export type CreateWorkspaceResponse =
+  CreateWorkspaceResponses[keyof CreateWorkspaceResponses]
+
+export type DeleteWorkspaceData = {
+  body?: never
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}'
+}
+
+export type DeleteWorkspaceErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type DeleteWorkspaceError =
+  DeleteWorkspaceErrors[keyof DeleteWorkspaceErrors]
+
+export type DeleteWorkspaceResponses = {
+  /**
+   * Plain success message
+   */
+  200: Notification
+}
+
+export type DeleteWorkspaceResponse =
+  DeleteWorkspaceResponses[keyof DeleteWorkspaceResponses]
+
+export type ShowWorkspaceData = {
+  body?: never
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}'
+}
+
+export type ShowWorkspaceErrors = {
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type ShowWorkspaceError = ShowWorkspaceErrors[keyof ShowWorkspaceErrors]
+
+export type ShowWorkspaceResponses = {
+  /**
+   * The details for a workspace
+   */
+  200: Workspace
+}
+
+export type ShowWorkspaceResponse =
+  ShowWorkspaceResponses[keyof ShowWorkspaceResponses]
+
+export type UpdateWorkspaceData = {
+  /**
+   * The workspace data to update
+   */
+  body: UpdateWorkspaceBody
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}'
+}
+
+export type UpdateWorkspaceErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Failed to validate request
+   */
+  422: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type UpdateWorkspaceError =
+  UpdateWorkspaceErrors[keyof UpdateWorkspaceErrors]
+
+export type UpdateWorkspaceResponses = {
+  /**
+   * The details for a workspace
+   */
+  200: Workspace
+}
+
+export type UpdateWorkspaceResponse =
+  UpdateWorkspaceResponses[keyof UpdateWorkspaceResponses]
+
+export type ListWorkspaceDocumentsData = {
+  body?: never
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+  }
+  query?: {
+    /**
+     * Search query
+     */
+    search?: string
+    /**
+     * Sorting column
+     */
+    sort?: string
+    /**
+     * Sorting order
+     */
+    order?: 'asc' | 'desc'
+    /**
+     * Paging limit
+     */
+    limit?: number
+    /**
+     * Paging offset
+     */
+    offset?: number
+  }
+  url: '/workspaces/{workspace_id}/documents'
+}
+
+export type ListWorkspaceDocumentsErrors = {
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type ListWorkspaceDocumentsError =
+  ListWorkspaceDocumentsErrors[keyof ListWorkspaceDocumentsErrors]
+
+export type ListWorkspaceDocumentsResponses = {
+  /**
+   * A collection of documents
+   */
+  200: {
+    total: number
+    limit: number
+    offset: number
+    documents: Array<Document>
+  }
+}
+
+export type ListWorkspaceDocumentsResponse =
+  ListWorkspaceDocumentsResponses[keyof ListWorkspaceDocumentsResponses]
+
+export type CreateWorkspaceDocumentData = {
+  /**
+   * The document data to create
+   */
+  body: CreateDocumentBody
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}/documents'
+}
+
+export type CreateWorkspaceDocumentErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Failed to validate request
+   */
+  422: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type CreateWorkspaceDocumentError =
+  CreateWorkspaceDocumentErrors[keyof CreateWorkspaceDocumentErrors]
+
+export type CreateWorkspaceDocumentResponses = {
+  /**
+   * The details for a document
+   */
+  200: Document
+}
+
+export type CreateWorkspaceDocumentResponse =
+  CreateWorkspaceDocumentResponses[keyof CreateWorkspaceDocumentResponses]
+
+export type DeleteWorkspaceDocumentData = {
+  body?: never
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+    /**
+     * A document identifier or slug
+     */
+    document_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}/documents/{document_id}'
+}
+
+export type DeleteWorkspaceDocumentErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type DeleteWorkspaceDocumentError =
+  DeleteWorkspaceDocumentErrors[keyof DeleteWorkspaceDocumentErrors]
+
+export type DeleteWorkspaceDocumentResponses = {
+  /**
+   * Plain success message
+   */
+  200: Notification
+}
+
+export type DeleteWorkspaceDocumentResponse =
+  DeleteWorkspaceDocumentResponses[keyof DeleteWorkspaceDocumentResponses]
+
+export type ShowWorkspaceDocumentData = {
+  body?: never
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+    /**
+     * A document identifier or slug
+     */
+    document_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}/documents/{document_id}'
+}
+
+export type ShowWorkspaceDocumentErrors = {
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type ShowWorkspaceDocumentError =
+  ShowWorkspaceDocumentErrors[keyof ShowWorkspaceDocumentErrors]
+
+export type ShowWorkspaceDocumentResponses = {
+  /**
+   * The details for a document
+   */
+  200: Document
+}
+
+export type ShowWorkspaceDocumentResponse =
+  ShowWorkspaceDocumentResponses[keyof ShowWorkspaceDocumentResponses]
+
+export type UpdateWorkspaceDocumentData = {
+  /**
+   * The document data to update
+   */
+  body: UpdateDocumentBody
+  path: {
+    /**
+     * A workspace identifier or slug
+     */
+    workspace_id: string
+    /**
+     * A document identifier or slug
+     */
+    document_id: string
+  }
+  query?: never
+  url: '/workspaces/{workspace_id}/documents/{document_id}'
+}
+
+export type UpdateWorkspaceDocumentErrors = {
+  /**
+   * Failed to parse request
+   */
+  400: Notification
+  /**
+   * User is not authorized
+   */
+  403: Notification
+  /**
+   * Resource not found
+   */
+  404: Notification
+  /**
+   * Failed to validate request
+   */
+  422: Notification
+  /**
+   * Some internal server error
+   */
+  500: Notification
+}
+
+export type UpdateWorkspaceDocumentError =
+  UpdateWorkspaceDocumentErrors[keyof UpdateWorkspaceDocumentErrors]
+
+export type UpdateWorkspaceDocumentResponses = {
+  /**
+   * The details for a document
+   */
+  200: Document
+}
+
+export type UpdateWorkspaceDocumentResponse =
+  UpdateWorkspaceDocumentResponses[keyof UpdateWorkspaceDocumentResponses]
 
 export type ListUsersData = {
   body?: never

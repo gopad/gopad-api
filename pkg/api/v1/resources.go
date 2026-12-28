@@ -17,7 +17,9 @@ const PlatformObject = "platform:gopad"
 // ruleObjectTypes are the record types a rule may name and their relations,
 // the types of the authorization model.
 var ruleObjectTypes = map[string][]string{
-	"group": {model.OwnerPerm, model.AdminPerm, model.UserPerm},
+	"group":     {model.OwnerPerm, model.AdminPerm, model.UserPerm},
+	"workspace": {model.OwnerPerm, model.AdminPerm, model.UserPerm},
+	"document":  {model.OwnerPerm, model.AdminPerm, model.UserPerm},
 }
 
 // mutatingReads are operations that change state although they are GETs.
@@ -27,8 +29,17 @@ var mutatingReads = map[string]bool{}
 // of the path when it is none: a path may name a record by its slug, the
 // relationship tuples always hold the id.
 func (a *API) recordID(ctx context.Context, kind, fallback string) string {
-	if kind == "group" {
+	switch kind {
+	case "group":
 		if record := a.GroupFromContext(ctx); record != nil {
+			return record.ID
+		}
+	case "workspace":
+		if record := a.WorkspaceFromContext(ctx); record != nil {
+			return record.ID
+		}
+	case "document":
+		if record := a.DocumentFromContext(ctx); record != nil {
 			return record.ID
 		}
 	}
@@ -45,8 +56,23 @@ type resource struct {
 }
 
 // resourceFor returns how to load the record a path parameter names.
-func (a *API) resourceFor(_ context.Context, param string) (*resource, bool) {
+func (a *API) resourceFor(ctx context.Context, param string) (*resource, bool) {
 	switch param {
+	case "workspace_id":
+		return &resource{"workspace", workspaceContext, store.ErrWorkspaceNotFound, func(ctx context.Context, id string) (any, error) {
+			return a.storage.Workspaces.Show(ctx, id)
+		}}, true
+	case "document_id":
+		// A document is only found inside the workspace of its path.
+		workspace := a.WorkspaceFromContext(ctx)
+
+		return &resource{"document", documentContext, store.ErrDocumentNotFound, func(ctx context.Context, id string) (any, error) {
+			if workspace == nil {
+				return nil, store.ErrWorkspaceNotFound
+			}
+
+			return a.storage.Documents.Show(ctx, workspace, id)
+		}}, true
 	case "group_id":
 		return &resource{"group", groupContext, store.ErrGroupNotFound, func(ctx context.Context, id string) (any, error) {
 			return a.storage.Groups.Show(ctx, id)
@@ -87,7 +113,7 @@ func (a *API) Resources(ctx context.Context, r *http.Request, op *Operation) (co
 		record, err := res.load(ctx, id)
 
 		if err != nil {
-			if errors.Is(err, res.notFound) {
+			if errors.Is(err, res.notFound) || isNotFound(err) {
 				return ctx, http.StatusNotFound, "Failed to find " + res.name
 			}
 
@@ -105,4 +131,10 @@ func (a *API) Resources(ctx context.Context, r *http.Request, op *Operation) (co
 	}
 
 	return ctx, 0, ""
+}
+
+// isNotFound reports whether the error is one of the not found errors of the
+// parents of a record.
+func isNotFound(err error) bool {
+	return errors.Is(err, store.ErrWorkspaceNotFound)
 }

@@ -322,6 +322,31 @@ func authzFailures(registry *metrics.Metrics) *prometheus.CounterVec {
 	))
 }
 
+// undecidable answers 503 and counts the failure when the error says that the
+// authorization backend left a question open, as the middleware does for a
+// check. It reports whether it has answered.
+func (a *API) undecidable(w http.ResponseWriter, r *http.Request, err error) bool {
+	if !errors.Is(err, authz.ErrUndecidable) {
+		return false
+	}
+
+	slog.Error(
+		"Failed to decide authorization",
+		slog.Any("error", err),
+	)
+
+	if a.failures != nil {
+		a.failures.WithLabelValues("list").Inc()
+	}
+
+	a.RenderNotify(w, r, Notification{
+		Message: ToPtr("Failed to check authorization"),
+		Status:  ToPtr(http.StatusServiceUnavailable),
+	})
+
+	return true
+}
+
 func (z *Authorizer) respond(w http.ResponseWriter, r *http.Request, status int, message string) {
 	render.Status(r, status)
 

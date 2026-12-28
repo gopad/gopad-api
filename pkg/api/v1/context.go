@@ -10,8 +10,10 @@ import (
 type contextKey string
 
 const (
-	groupContext contextKey = "group"
-	userContext  contextKey = "user"
+	groupContext     contextKey = "group"
+	workspaceContext contextKey = "workspace"
+	documentContext  contextKey = "document"
+	userContext      contextKey = "user"
 
 	serviceAccountContext contextKey = "service_account"
 )
@@ -42,6 +44,29 @@ func (a *API) UserFromContext(ctx context.Context) *model.User {
 // the context.
 func (a *API) ServiceAccountFromContext(ctx context.Context) *model.User {
 	record, ok := ctx.Value(serviceAccountContext).(*model.User)
+
+	if !ok {
+		return nil
+	}
+
+	return record
+}
+
+// WorkspaceFromContext is used to get the requested workspace from the
+// context.
+func (a *API) WorkspaceFromContext(ctx context.Context) *model.Workspace {
+	record, ok := ctx.Value(workspaceContext).(*model.Workspace)
+
+	if !ok {
+		return nil
+	}
+
+	return record
+}
+
+// DocumentFromContext is used to get the requested document from the context.
+func (a *API) DocumentFromContext(ctx context.Context) *model.Document {
+	record, ok := ctx.Value(documentContext).(*model.Document)
 
 	if !ok {
 		return nil

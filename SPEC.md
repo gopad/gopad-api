@@ -506,9 +506,9 @@ type document
 Reading the relations as roles: `owner` manages the object and its sharing,
 `admin` edits and shares, `user` reads. Finer roles (commenter, viewer) are
 added as relations when the product needs them, as a new model version.
-`workspace` and `document` carry no table yet (`pkg/model` has users and groups
-only); the types are in the model ahead of them so that the first tuples of
-those endpoints need no model change. Platform administrators are not tuples,
+`workspace` and `document` have their tables and a first CRUD skeleton (see
+D28); the types were in the model ahead of them, so the first tuples needed no
+model change. Platform administrators are not tuples,
 they come from `admin.*` in the configuration.
 
 The package `pkg/authz` is the only importer of OpenFGA. It offers one `Checker`
@@ -1184,6 +1184,7 @@ Recorded decisions, each reversible until the first stable release.
 | D25 | The look of the embedded Dex (name, logo, favicon, theme) is fixed by the project and not configurable: the keys `auth.dex.theme.*` are gone. The pages show the product name, the logo and favicon are embedded assets served from the Dex mount under `theme/` (2026-12-28). | Branding is part of the product, not of an installation. |
 | D26 | The bootstrap admin respects `admin.password_policy`: a new admin always gets a password, `admin.password` or a generated one (`pkg/secret.Generate(24)`) that is printed once to stdout (stderr for `token create`) and never logged, which deliberately relaxes "never print a password" for exactly this case; an existing admin changes only with `enforce` and a set `admin.password`. The chart always generates `admin.password` into a Secret; without it read the first start's output (`kubectl logs`) (2026-12-28). | A fresh install is never without a way in, and no default password exists. |
 | D27 | Authorization has one strict order (authenticate, session, platform refusal, load records, relations by id) and one strict rule validation at start; user routes address people only; migrations create every table in its final shape (no ALTER for columns introduced on an unreleased branch); identifiers are ULIDs; dead letters redact credentials in the error text (2026-12-28). | One behaviour in every deployment and a schema without history of its own. |
+| D28 | Workspaces and documents get a backend skeleton with the names of this specification: `/workspaces`, `/workspaces/{workspace_id}/documents`, both addressed by id or slug, with `slug`, `name` (workspace) and `slug`, `title`, `content` (document, slug unique per workspace). The creator of a workspace becomes its `owner` through a tuple written by the store, a document gets the tuple `parent` to its workspace and inherits the rest, and the tuples go with the record. Lists are scoped through the checker (`ListObjects`), a backend that cannot answer is 503. Planned and not built yet: the web interface for them (a CRUD table each), the endpoints that share a workspace with users and groups, the real-time editing of a document and the group tuples the group relation of the model needs (2026-12-28). | The shared authorization code needs a domain with relation scoped lists; the pads of the product live in documents. |
 
 ---
 

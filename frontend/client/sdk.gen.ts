@@ -30,6 +30,12 @@ import type {
   CreateUserData,
   CreateUserErrors,
   CreateUserResponses,
+  CreateWorkspaceData,
+  CreateWorkspaceDocumentData,
+  CreateWorkspaceDocumentErrors,
+  CreateWorkspaceDocumentResponses,
+  CreateWorkspaceErrors,
+  CreateWorkspaceResponses,
   DeleteGroupData,
   DeleteGroupErrors,
   DeleteGroupFromUserData,
@@ -51,6 +57,12 @@ import type {
   DeleteUserFromGroupErrors,
   DeleteUserFromGroupResponses,
   DeleteUserResponses,
+  DeleteWorkspaceData,
+  DeleteWorkspaceDocumentData,
+  DeleteWorkspaceDocumentErrors,
+  DeleteWorkspaceDocumentResponses,
+  DeleteWorkspaceErrors,
+  DeleteWorkspaceResponses,
   DiscardDeadLetterData,
   DiscardDeadLetterErrors,
   DiscardDeadLetterResponses,
@@ -78,6 +90,12 @@ import type {
   ListUsersData,
   ListUsersErrors,
   ListUsersResponses,
+  ListWorkspaceDocumentsData,
+  ListWorkspaceDocumentsErrors,
+  ListWorkspaceDocumentsResponses,
+  ListWorkspacesData,
+  ListWorkspacesErrors,
+  ListWorkspacesResponses,
   PermitGroupUserData,
   PermitGroupUserErrors,
   PermitGroupUserResponses,
@@ -99,6 +117,12 @@ import type {
   ShowUserData,
   ShowUserErrors,
   ShowUserResponses,
+  ShowWorkspaceData,
+  ShowWorkspaceDocumentData,
+  ShowWorkspaceDocumentErrors,
+  ShowWorkspaceDocumentResponses,
+  ShowWorkspaceErrors,
+  ShowWorkspaceResponses,
   UpdateGroupData,
   UpdateGroupErrors,
   UpdateGroupResponses,
@@ -111,6 +135,12 @@ import type {
   UpdateUserData,
   UpdateUserErrors,
   UpdateUserResponses,
+  UpdateWorkspaceData,
+  UpdateWorkspaceDocumentData,
+  UpdateWorkspaceDocumentErrors,
+  UpdateWorkspaceDocumentResponses,
+  UpdateWorkspaceErrors,
+  UpdateWorkspaceResponses,
 } from './types.gen'
 
 export type Options<
@@ -456,6 +486,244 @@ export const permitGroupUser = <ThrowOnError extends boolean = false>(
       { scheme: 'bearer', type: 'http' },
     ],
     url: '/groups/{group_id}/users',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Fetch all available workspaces
+ */
+export const listWorkspaces = <ThrowOnError extends boolean = false>(
+  options?: Options<ListWorkspacesData, ThrowOnError>
+): RequestResult<ListWorkspacesResponses, ListWorkspacesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListWorkspacesResponses,
+    ListWorkspacesErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces',
+    ...options,
+  })
+
+/**
+ * Create a new workspace
+ */
+export const createWorkspace = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkspaceData, ThrowOnError>
+): RequestResult<
+  CreateWorkspaceResponses,
+  CreateWorkspaceErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkspaceResponses,
+    CreateWorkspaceErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Delete a specific workspace
+ */
+export const deleteWorkspace = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkspaceData, ThrowOnError>
+): RequestResult<
+  DeleteWorkspaceResponses,
+  DeleteWorkspaceErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkspaceResponses,
+    DeleteWorkspaceErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}',
+    ...options,
+  })
+
+/**
+ * Fetch a specific workspace
+ */
+export const showWorkspace = <ThrowOnError extends boolean = false>(
+  options: Options<ShowWorkspaceData, ThrowOnError>
+): RequestResult<ShowWorkspaceResponses, ShowWorkspaceErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    ShowWorkspaceResponses,
+    ShowWorkspaceErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}',
+    ...options,
+  })
+
+/**
+ * Update a specific workspace
+ */
+export const updateWorkspace = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkspaceData, ThrowOnError>
+): RequestResult<
+  UpdateWorkspaceResponses,
+  UpdateWorkspaceErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkspaceResponses,
+    UpdateWorkspaceErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Fetch all documents of a workspace
+ */
+export const listWorkspaceDocuments = <ThrowOnError extends boolean = false>(
+  options: Options<ListWorkspaceDocumentsData, ThrowOnError>
+): RequestResult<
+  ListWorkspaceDocumentsResponses,
+  ListWorkspaceDocumentsErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListWorkspaceDocumentsResponses,
+    ListWorkspaceDocumentsErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}/documents',
+    ...options,
+  })
+
+/**
+ * Create a new document in a workspace
+ */
+export const createWorkspaceDocument = <ThrowOnError extends boolean = false>(
+  options: Options<CreateWorkspaceDocumentData, ThrowOnError>
+): RequestResult<
+  CreateWorkspaceDocumentResponses,
+  CreateWorkspaceDocumentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    CreateWorkspaceDocumentResponses,
+    CreateWorkspaceDocumentErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}/documents',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+
+/**
+ * Delete a specific document of a workspace
+ */
+export const deleteWorkspaceDocument = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteWorkspaceDocumentData, ThrowOnError>
+): RequestResult<
+  DeleteWorkspaceDocumentResponses,
+  DeleteWorkspaceDocumentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteWorkspaceDocumentResponses,
+    DeleteWorkspaceDocumentErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}/documents/{document_id}',
+    ...options,
+  })
+
+/**
+ * Fetch a specific document of a workspace
+ */
+export const showWorkspaceDocument = <ThrowOnError extends boolean = false>(
+  options: Options<ShowWorkspaceDocumentData, ThrowOnError>
+): RequestResult<
+  ShowWorkspaceDocumentResponses,
+  ShowWorkspaceDocumentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ShowWorkspaceDocumentResponses,
+    ShowWorkspaceDocumentErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}/documents/{document_id}',
+    ...options,
+  })
+
+/**
+ * Update a specific document of a workspace
+ */
+export const updateWorkspaceDocument = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateWorkspaceDocumentData, ThrowOnError>
+): RequestResult<
+  UpdateWorkspaceDocumentResponses,
+  UpdateWorkspaceDocumentErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    UpdateWorkspaceDocumentResponses,
+    UpdateWorkspaceDocumentErrors,
+    ThrowOnError
+  >({
+    security: [
+      { name: 'X-API-Key', type: 'apiKey' },
+      { scheme: 'bearer', type: 'http' },
+    ],
+    url: '/workspaces/{workspace_id}/documents/{document_id}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
