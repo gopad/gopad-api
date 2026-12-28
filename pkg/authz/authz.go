@@ -81,7 +81,13 @@ type Checker interface {
 // embedded engine or a standalone OpenFGA service (external), Driver selects
 // the database engine of the embedded one (sqlite3, mysql, mariadb, postgres,
 // postgresql, the same names config.Database accepts).
-func New(cfg config.Authz) (Checker, error) {
+func New(cfg config.Authz, opts ...Option) (Checker, error) {
+	var settings options
+
+	for _, opt := range opts {
+		opt(&settings)
+	}
+
 	var (
 		checker Checker
 		err     error
@@ -90,7 +96,7 @@ func New(cfg config.Authz) (Checker, error) {
 	if cfg.IsExternal() {
 		checker, err = newExternal(cfg)
 	} else {
-		checker, err = newEmbedded(cfg)
+		checker, err = newEmbedded(cfg, settings)
 	}
 
 	if err != nil {
@@ -142,4 +148,21 @@ func batches(tuples []TupleKey) [][]TupleKey {
 	}
 
 	return out
+}
+
+// Option changes how New builds a checker.
+type Option func(*options)
+
+type options struct {
+	skipDatastoreMigration bool
+}
+
+// WithoutDatastoreMigration leaves the schema of the embedded datastore alone:
+// a migration job owns it (`database migrate`) and the checker only opens it.
+// The store and the model are still bootstrapped, which fails while the schema
+// does not exist yet, so the caller retries.
+func WithoutDatastoreMigration() Option {
+	return func(o *options) {
+		o.skipDatastoreMigration = true
+	}
 }

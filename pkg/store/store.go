@@ -293,6 +293,23 @@ func (s *Store) Migrator(ctx context.Context) (*migrate.Migrator, error) {
 	return migrator, nil
 }
 
+// Pending counts the migrations that are not applied yet. It never writes: a
+// database that was never migrated has no migration table and is an error.
+func (s *Store) Pending(ctx context.Context) (int, error) {
+	migrator := migrate.NewMigrator(
+		s.handle,
+		migrations.Migrations,
+	)
+
+	all, err := migrator.MigrationsWithStatus(ctx)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return len(all.Unapplied()), nil
+}
+
 // Migrate handles a database migration.
 func (s *Store) Migrate(ctx context.Context) (*migrate.MigrationGroup, error) {
 	migrator, err := s.Migrator(ctx)

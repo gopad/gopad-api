@@ -54,6 +54,7 @@ database:
   password: ~
   name: /var/lib/gopad/gopad.sqlite3
   options: ~
+  migrate: true
 
 upload:
   driver: file # file|s3

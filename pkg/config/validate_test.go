@@ -60,9 +60,29 @@ func TestValidateEnums(t *testing.T) {
 	assert.ErrorContains(t, err, "auth.link_by")
 }
 
+func TestMigrateNeedsOneReplica(t *testing.T) {
+	cfg := valid(t)
+	assert.True(t, cfg.Database.Migrate)
+
+	cfg.Server.Replicas = 2
+	cfg.Server.Strict = false
+
+	err := cfg.Validate()
+	require.Error(t, err)
+	assert.ErrorContains(t, err, "database.migrate must be false with server.replicas > 1, run the migrations with `gopad-api database migrate`")
+
+	cfg.Database.Migrate = false
+	require.NoError(t, cfg.Validate())
+
+	cfg.Server.Replicas = 1
+	cfg.Database.Migrate = true
+	require.NoError(t, cfg.Validate())
+}
+
 func TestReplicaSafety(t *testing.T) {
 	cfg := valid(t)
 	cfg.Server.Replicas = 3
+	cfg.Database.Migrate = false
 
 	err := cfg.Validate()
 	require.Error(t, err)

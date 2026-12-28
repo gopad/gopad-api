@@ -159,7 +159,7 @@ type embedded struct {
 
 var _ Checker = (*embedded)(nil)
 
-func newEmbedded(cfg config.Authz) (Checker, error) {
+func newEmbedded(cfg config.Authz, settings options) (Checker, error) {
 	engine, uri, err := embeddedDSN(cfg)
 
 	if err != nil {
@@ -176,15 +176,17 @@ func newEmbedded(cfg config.Authz) (Checker, error) {
 
 	defer release()
 
-	err = migrate.RunMigrations(migrate.MigrationConfig{
-		Engine:      engine,
-		URI:         uri,
-		Timeout:     30 * time.Second,
-		PingTimeout: 5 * time.Second,
-	})
+	if !settings.skipDatastoreMigration {
+		err = migrate.RunMigrations(migrate.MigrationConfig{
+			Engine:      engine,
+			URI:         uri,
+			Timeout:     30 * time.Second,
+			PingTimeout: 5 * time.Second,
+		})
 
-	if err != nil {
-		return nil, fmt.Errorf("failed to migrate authz datastore: %w", err)
+		if err != nil {
+			return nil, fmt.Errorf("failed to migrate authz datastore: %w", err)
+		}
 	}
 
 	ds, err := openEmbeddedDatastore(engine, uri, &sqlcommon.Config{

@@ -155,6 +155,10 @@ func TestChartRendersLoadableConfig(t *testing.T) {
 			require.Contains(t, files, "server.yaml")
 
 			server := load(t, files["server.yaml"])
+
+			// The hook job owns the migrations of a networked database, the
+			// built-in ones stay on for the single node.
+			assert.Equal(t, name == "standalone", server.Database.Migrate)
 			_, err := ResolveSecrets(server)
 			require.NoError(t, err)
 			server.Normalize()
