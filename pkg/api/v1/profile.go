@@ -4,52 +4,12 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"github.com/go-chi/render"
 	"github.com/gopad/gopad-api/pkg/middleware/current"
 	"github.com/gopad/gopad-api/pkg/model"
-	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/validate"
 )
-
-// TokenProfile implements the v1.ServerInterface.
-func (a *API) TokenProfile(w http.ResponseWriter, r *http.Request) {
-	principal := current.GetUser(
-		r.Context(),
-	)
-
-	result, err := token.Authed(
-		a.config.Auth.Session.Secret,
-		10*365*24*time.Hour,
-		principal.ID,
-		principal.Username,
-		principal.Email,
-		principal.Fullname,
-		principal.Admin,
-	)
-
-	if err != nil {
-		slog.Error(
-			"Failed to generate a token",
-			slog.Any("error", err),
-			slog.String("action", "TokenProfile"),
-			slog.String("username", principal.Username),
-			slog.String("uid", principal.ID),
-		)
-
-		a.RenderNotify(w, r, Notification{
-			Message: ToPtr("Failed to generate a token"),
-			Status:  ToPtr(http.StatusInternalServerError),
-		})
-
-		return
-	}
-
-	render.JSON(w, r, TokenResponse(
-		a.convertAuthToken(result),
-	))
-}
 
 // ShowProfile implements the v1.ServerInterface.
 func (a *API) ShowProfile(w http.ResponseWriter, r *http.Request) {

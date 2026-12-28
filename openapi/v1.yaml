@@ -172,21 +172,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalServerError"
 
-  /profile/token:
-    get:
-      summary: "Retrieve an unlimited auth token"
-      operationId: "TokenProfile"
-      x-authz: {authenticated: true}
-      tags:
-        - "profile"
-      responses:
-        "200":
-          $ref: "#/components/responses/TokenResponse"
-        "403":
-          $ref: "#/components/responses/NotAuthorizedError"
-        "500":
-          $ref: "#/components/responses/InternalServerError"
-
   /profile/self:
     get:
       summary: "Fetch profile details of the personal account"

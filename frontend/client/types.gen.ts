@@ -655,36 +655,6 @@ export type VerifyAuthResponses = {
 
 export type VerifyAuthResponse = VerifyAuthResponses[keyof VerifyAuthResponses]
 
-export type TokenProfileData = {
-  body?: never
-  path?: never
-  query?: never
-  url: '/profile/token'
-}
-
-export type TokenProfileErrors = {
-  /**
-   * User is not authorized
-   */
-  403: Notification
-  /**
-   * Some internal server error
-   */
-  500: Notification
-}
-
-export type TokenProfileError = TokenProfileErrors[keyof TokenProfileErrors]
-
-export type TokenProfileResponses = {
-  /**
-   * Generated token never expiring
-   */
-  200: AuthToken
-}
-
-export type TokenProfileResponse =
-  TokenProfileResponses[keyof TokenProfileResponses]
-
 export type ShowProfileData = {
   body?: never
   path?: never

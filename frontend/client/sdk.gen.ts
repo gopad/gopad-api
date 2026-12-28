@@ -114,9 +114,6 @@ import type {
   ShowUserData,
   ShowUserErrors,
   ShowUserResponses,
-  TokenProfileData,
-  TokenProfileErrors,
-  TokenProfileResponses,
   UpdateGroupData,
   UpdateGroupErrors,
   UpdateGroupResponses,
@@ -260,26 +257,6 @@ export const verifyAuth = <ThrowOnError extends boolean = false>(
       { scheme: 'basic', type: 'http' },
     ],
     url: '/auth/verify',
-    ...options,
-  })
-
-/**
- * Retrieve an unlimited auth token
- */
-export const tokenProfile = <ThrowOnError extends boolean = false>(
-  options?: Options<TokenProfileData, ThrowOnError>
-): RequestResult<TokenProfileResponses, TokenProfileErrors, ThrowOnError> =>
-  (options?.client ?? client).get<
-    TokenProfileResponses,
-    TokenProfileErrors,
-    ThrowOnError
-  >({
-    security: [
-      { name: 'X-API-Key', type: 'apiKey' },
-      { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
-    ],
-    url: '/profile/token',
     ...options,
   })
 

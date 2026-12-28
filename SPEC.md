@@ -311,7 +311,7 @@ Two kinds of credential reach the API, and only these two:
    prior OIDC sign-in.
 
 The local login, the Gopad-issued session JWTs and the `redirect` token kind
-that exist today are removed (§19, D6).
+that exist today are removed (§19, D6). The unlimited `/profile/token` JWT is already gone, personal access tokens (§5.6) replace it.
 
 ### 5.2 Package `pkg/authn`: kept, narrowed
 
