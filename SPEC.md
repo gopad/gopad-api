@@ -205,11 +205,11 @@ That is a feature for small installs and a hard limit for scaled ones:
 | Topology | Allowed combination |
 |---|---|
 | **Single replica** | Everything embedded, SQLite or an external database, local filesystem. |
-| **Replicated / HA** | External database (PostgreSQL, MariaDB or MySQL), external queue (NATS or Redis), shared storage (S3), and either an external OpenFGA or the embedded one on the shared database. The identity provider is external, or Dex runs with a shared database (not SQLite). The embedded queue is not allowed (its state is local to one node). Rate limiting uses Redis. |
+| **Replicated / HA** | External database (PostgreSQL, MariaDB or MySQL), external queue (NATS or Redis), shared storage (S3), and either an external OpenFGA or the embedded one on the shared database. The identity provider is external, or Dex runs on the shared database (it always does). The embedded queue is not allowed (its state is local to one node). Rate limiting uses Redis. |
 
 The server **refuses to start**, with one clear message per problem, when it is
 configured for more than one replica **and** uses a single-node component:
-`database.driver=sqlite3`, embedded OpenFGA on SQLite, SQLite as `auth.dex.storage`,
+`database.driver=sqlite3`, embedded OpenFGA on SQLite,
 `queue.driver=embedded`, and (as a warning, because it cannot be detected)
 `upload.driver=file` on a non-shared volume. Kubernetes' replica count is not
 visible to the process, so the chart sets `server.replicas` (environment
@@ -273,10 +273,17 @@ Embedded Dex is the default identity provider and provides:
 
 **How users get into Gopad in embedded mode.** With `auth.dex.local_users` (default `true`) Dex's built-in password connector (`enablePasswordDB`) holds the **credentials and does the authentication** for local users; Gopad manages those entries through Dex's own API **in process** (no gRPC listener) and keeps only the user record (profile, `active`, groups, tuples, tokens). Connector users keep their identity upstream and reach Gopad as claims or SCIM records. The full split, the linking rules and the lifecycle are in the baseline of the configuration reference (**Users and Dex**).
 
-Dex needs its own storage (SQLite, PostgreSQL, MySQL/MariaDB, Kubernetes CRDs).
-By default it uses the Gopad database; the Helm chart makes the choice visible.
-`[VERIFY]` embedding API, storage options and signing-key rotation behaviour of
-the pinned Dex version.
+Dex keeps clients, refresh tokens, sessions and signing keys in the **same
+database as Gopad**, always. `pkg/authn/dex/store` implements Dex's whole
+`storage.Storage` interface on bun for SQLite, PostgreSQL and MariaDB, on one
+table `dex_objects` (kind, id, JSON data, expiry, version) that a normal
+migration creates. It needs no driver of its own and no CGO, so the static
+`CGO_ENABLED=0` binary supports every database. Updates compare a version and
+run again when they lost against a concurrent one. Signing keys rotate and are
+shared across replicas through that table. Dex's own conformance suite
+(`storage/conformance`) runs against the store on SQLite, PostgreSQL and
+MariaDB; a Dex update that changes the `Storage` interface breaks the build on
+purpose and the suite must pass again before it is merged.
 
 ### 4.5 Driver design
 
@@ -866,7 +873,7 @@ combination names the offending key and stops the process.
 | `tracing` | `endpoint`, `sample_ratio` |
 | `log` | `level` (`info`), `pretty`, `color` |
 | `database` | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options`; MariaDB reads and writes times in `loc=UTC` unless `options` sets `loc`, rows written under another location are not converted |
-| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`, `expiry.id_tokens` (`24h`), `expiry.refresh_idle` (`168h`), `expiry.refresh_absolute` (`720h`); the session lifetime of the embedded Dex, ignored with `auth.mode=external`, restart) |
+| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `static_users`, `local_users` (`true`), `development`, `theme.*`, `expiry.id_tokens` (`24h`), `expiry.refresh_idle` (`168h`), `expiry.refresh_absolute` (`720h`); the session lifetime of the embedded Dex, ignored with `auth.mode=external`, restart) |
 | `authz` | `mode` (`embedded`; `external`); embedded datastore `driver`, `address`, `port`, `username`, `password`, `name`, `options` (empty: the main database, SQLite gets its own file); external `api`, `store`, `token`, `tls.*` |
 | `queue` | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`); `dlq_max_age` (`720h`, how long a dead letter is kept) |
 | `upload` | `driver` (`file`; `s3`), `path` (`storage/uploads`), `perms`, `endpoint`, `bucket`, `region`, `access`, `secret`, `pathstyle`, `proxy` |
@@ -1159,6 +1166,7 @@ Recorded decisions, each reversible until the first stable release.
 | D21 | The SPA is the public client `web` (authorization code, PKCE). Embedded: issuer `{server.host}{server.root}/dex`, verified in process; external: the `oidc` and `entraid` providers are the issuers, the other drivers (`github`, `gitlab`, `gitea`, `google`) need `auth.mode=embedded`, where they are Dex connectors. A user is found by (issuer, sub), then by `auth.link_by`, else provisioned (`auth.provision`). Admin claims only grant, never revoke; an unverified e-mail neither links a user nor matches an admin rule (2026-12-28). | Standard flow for browsers, no secret in the SPA, no account takeover through an unverified address. |
 | D22 | `gopad-api token create` (also `list`, `revoke`) creates access tokens straight in the database for scripts that start headless, and prints only the token on stdout (2026-12-28). | Terraform and Ansible need a credential before anyone has used the web interface. |
 | D23 | The lifetime of a browser session is the one of the embedded Dex: `auth.dex.expiry.id_tokens` (`24h`) is the validity of an id token, `auth.dex.expiry.refresh_idle` (`168h`, Dex `validIfNotUsedFor`) ends a session that is not used, `auth.dex.expiry.refresh_absolute` (`720h`, Dex `absoluteLifetime`) ends it at the latest, idle must not exceed absolute. With `auth.mode=external` the issuer decides and the keys are ignored. The SPA follows `expires_in` of the issuer and renews through the refresh token; an API answer 401 renews once and retries once, then the user signs in again (2026-12-28). | One place for the session length, no second clock in Gopad. |
+| D24 | The embedded Dex always stores in the main database through `pkg/authn/dex/store`, our own implementation of Dex's `storage.Storage` on bun (SQLite, PostgreSQL, MariaDB) on the table `dex_objects`, so no Dex SQL storage, no `mattn/go-sqlite3` and no CGO are involved. The keys `auth.dex.storage.*` and the `<db>.dex` file are gone. Dex's conformance suite must pass against it on all three databases; a Dex update that changes the `Storage` interface fails the build on purpose (2026-12-28). | No fork of Dex and a static binary for every database. |
 
 ---
 
