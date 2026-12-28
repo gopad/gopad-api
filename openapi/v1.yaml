@@ -692,6 +692,7 @@ paths:
   /admin/dead-letters:
     get:
       summary: "Fetch the jobs of the queue that gave up"
+      description: "Sorting by sequence or failed_at pages straight through the stream, newest first with order desc. Any other sort column loads at most the 5000 oldest dead letters into memory and sorts them there."
       operationId: "ListDeadLetters"
       x-authz: {relation: admin, object: "platform:gopad"}
       tags:

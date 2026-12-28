@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"iter"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -463,6 +464,98 @@ func (d *durable) CountDead(ctx context.Context) (int64, error) {
 	return int64(info.State.Msgs), nil
 }
 
+// DeadLetterPage returns one page of the dead letters in the order of the
+// stream, newest first or oldest first. The sequences of the page are worked
+// out from the state of the stream (first and last sequence and the deleted
+// ones) without reading a single message, so only the messages of the page
+// are fetched and the cost does not follow the offset.
+func (d *durable) DeadLetterPage(ctx context.Context, offset, limit int, newestFirst bool) ([]DeadLetter, error) {
+	if limit <= 0 || limit > MaxDeadLetterPage {
+		limit = MaxDeadLetterPage
+	}
+
+	offset = max(offset, 0)
+
+	stream, err := d.js.Stream(ctx, dlqStream)
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the dead letters: %w", err)
+	}
+
+	info, err := stream.Info(ctx, jetstream.WithDeletedDetails(true))
+
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the dead letters: %w", err)
+	}
+
+	letters := make([]DeadLetter, 0, limit)
+
+	if info.State.Msgs == 0 {
+		return letters, nil
+	}
+
+	deleted := make(map[uint64]struct{}, len(info.State.Deleted))
+
+	for _, seq := range info.State.Deleted {
+		deleted[seq] = struct{}{}
+	}
+
+	skip := offset
+
+	for seq := range sequences(info.State.FirstSeq, info.State.LastSeq, newestFirst) {
+		if _, gone := deleted[seq]; gone {
+			continue
+		}
+
+		if skip > 0 {
+			skip--
+
+			continue
+		}
+
+		raw, err := stream.GetMsg(ctx, seq)
+
+		if err != nil {
+			// Removed since the state was read.
+			if errors.Is(err, jetstream.ErrMsgNotFound) {
+				continue
+			}
+
+			return nil, fmt.Errorf("failed to read the dead letter: %w", err)
+		}
+
+		letters = append(letters, parseDead(raw.Sequence, raw.Subject, raw.Data, nats.Header(raw.Header)))
+
+		if len(letters) == limit {
+			break
+		}
+	}
+
+	return letters, nil
+}
+
+// sequences yields the numbers from first to last, or from last down to first,
+// lazily enough for a loop that stops early.
+func sequences(first, last uint64, newestFirst bool) iter.Seq[uint64] {
+	return func(yield func(uint64) bool) {
+		if newestFirst {
+			for seq := last; seq >= first && seq > 0; seq-- {
+				if !yield(seq) {
+					return
+				}
+			}
+
+			return
+		}
+
+		for seq := first; seq <= last; seq++ {
+			if !yield(seq) {
+				return
+			}
+		}
+	}
+}
+
 // deadMessage finds one dead letter by its sequence.
 func (d *durable) deadMessage(ctx context.Context, seq uint64) (jetstream.Stream, *jetstream.RawStreamMsg, error) {
 	stream, err := d.js.Stream(ctx, dlqStream)
@@ -559,11 +652,14 @@ func (d *durable) DiscardDead(ctx context.Context, seq uint64) error {
 	return nil
 }
 
-// maxScan bounds how many dead letters a page reads to sort them, the stream
-// keeps what it keeps, the page is sorted over the oldest ones.
+// maxScan bounds how many dead letters a page reads into memory to sort them
+// by a column other than time.
 const maxScan = 5000
 
 // DeadSortColumns are the columns a page of dead letters can be sorted by.
+// sequence and failed_at are the order of the stream and are paged straight
+// from it, every other column sorts at most maxScan of the oldest dead letters
+// in memory.
 var DeadSortColumns = []string{"sequence", "queue", "attempts", "failed_at", "size", "error"}
 
 // DeadPage returns one page of the dead letters sorted by a column, with the
@@ -582,6 +678,12 @@ func DeadPage(ctx context.Context, broker Broker, sortBy string, descending bool
 
 	if err != nil {
 		return nil, 0, err
+	}
+
+	if sortBy == "sequence" || sortBy == "failed_at" {
+		page, err := broker.DeadLetterPage(ctx, offset, limit, descending)
+
+		return page, total, err
 	}
 
 	var (
@@ -613,14 +715,10 @@ func DeadPage(ctx context.Context, broker Broker, sortBy string, descending bool
 			c = strings.Compare(a.Queue, b.Queue)
 		case "attempts":
 			c = cmp.Compare(a.Attempts, b.Attempts)
-		case "failed_at":
-			c = a.FailedAt.Compare(b.FailedAt)
 		case "size":
 			c = cmp.Compare(a.Size, b.Size)
-		case "error":
-			c = strings.Compare(a.Error, b.Error)
 		default:
-			c = cmp.Compare(a.Sequence, b.Sequence)
+			c = strings.Compare(a.Error, b.Error)
 		}
 
 		if descending {

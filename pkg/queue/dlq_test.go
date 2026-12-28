@@ -3,6 +3,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -310,4 +311,72 @@ app_job_dead_letters 1
 # TYPE app_job_dead_letters_total counter
 app_job_dead_letters_total{queue="metered"} 1
 `)))
+}
+
+func seqs(letters []DeadLetter) []uint64 {
+	out := make([]uint64, len(letters))
+
+	for i, letter := range letters {
+		out[i] = letter.Sequence
+	}
+
+	return out
+}
+
+func TestDeadLetterPageWalksTheStream(t *testing.T) {
+	broker := memoryBroker(t)
+	ctx := context.Background()
+	d := broker.(*embedded).durable
+
+	for i := range 9 {
+		_, err := d.js.Publish(ctx, dlqPrefix+fmt.Sprintf("q%d", i%3), []byte(strings.Repeat("x", i+1)))
+		require.NoError(t, err)
+	}
+
+	// Gaps in the sequences: 2, 3 and 8 are gone.
+	for _, seq := range []uint64{2, 3, 8} {
+		require.NoError(t, broker.DiscardDead(ctx, seq))
+	}
+
+	oldest, err := broker.DeadLetterPage(ctx, 0, 100, false)
+	require.NoError(t, err)
+	require.Equal(t, []uint64{1, 4, 5, 6, 7, 9}, seqs(oldest))
+
+	newest, err := broker.DeadLetterPage(ctx, 0, 100, true)
+	require.NoError(t, err)
+	require.Equal(t, []uint64{9, 7, 6, 5, 4, 1}, seqs(newest))
+
+	page, err := broker.DeadLetterPage(ctx, 2, 2, false)
+	require.NoError(t, err)
+	require.Equal(t, []uint64{5, 6}, seqs(page))
+
+	page, err = broker.DeadLetterPage(ctx, 4, 3, true)
+	require.NoError(t, err)
+	require.Equal(t, []uint64{4, 1}, seqs(page))
+
+	page, err = broker.DeadLetterPage(ctx, 6, 3, false)
+	require.NoError(t, err)
+	require.Empty(t, page)
+
+	// The same through DeadPage, which sorts by the stream for time columns.
+	got, total, err := DeadPage(ctx, broker, "failed_at", true, 1, 2)
+	require.NoError(t, err)
+	require.EqualValues(t, 6, total)
+	require.Equal(t, []uint64{7, 6}, seqs(got))
+
+	// Another column sorts in memory, here by size, the largest first.
+	got, _, err = DeadPage(ctx, broker, "size", true, 0, 2)
+	require.NoError(t, err)
+	require.Equal(t, []uint64{9, 7}, seqs(got))
+
+	_, _, err = DeadPage(ctx, broker, "payload", false, 0, 2)
+	require.Error(t, err)
+}
+
+func TestDeadLetterPageOfAnEmptyStream(t *testing.T) {
+	broker := memoryBroker(t)
+
+	page, err := broker.DeadLetterPage(context.Background(), 0, 10, true)
+	require.NoError(t, err)
+	require.Empty(t, page)
 }

@@ -340,7 +340,7 @@ pkg/
   jobs/             Periodic background jobs on the durable queue
   command/          Cobra sub-command implementations (including `user` for local user CRUD)
   config/           Configuration structs (mapped from env / file)
-  queue/            Broker: notifications (embedded or external NATS) and the durable job queue (JetStream); `JOBS_DLQ` keeps the jobs that gave up (`dlq.go`, `gopad-api dlq`)
+  queue/            Broker: notifications (embedded or external NATS) and the durable job queue (JetStream); `JOBS_DLQ` keeps the jobs that gave up (`dlq.go`)
   frontend/         Embeds the compiled frontend assets into the binary
   handler/          HTTP handler wiring
   identicon/        Avatar generation helpers

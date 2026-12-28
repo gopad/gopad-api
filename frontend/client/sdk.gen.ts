@@ -829,6 +829,8 @@ export const permitUserGroup = <ThrowOnError extends boolean = false>(
 
 /**
  * Fetch the jobs of the queue that gave up
+ *
+ * Sorting by sequence or failed_at pages straight through the stream, newest first with order desc. Any other sort column loads at most the 5000 oldest dead letters into memory and sorts them there.
  */
 export const listDeadLetters = <ThrowOnError extends boolean = false>(
   options?: Options<ListDeadLettersData, ThrowOnError>

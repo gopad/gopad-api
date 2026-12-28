@@ -69,6 +69,21 @@ func (mr *MockBrokerMockRecorder) CountDead(ctx any) *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountDead", reflect.TypeOf((*MockBroker)(nil).CountDead), ctx)
 }
 
+// DeadLetterPage mocks base method.
+func (m *MockBroker) DeadLetterPage(ctx context.Context, offset, limit int, newestFirst bool) ([]DeadLetter, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeadLetterPage", ctx, offset, limit, newestFirst)
+	ret0, _ := ret[0].([]DeadLetter)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// DeadLetterPage indicates an expected call of DeadLetterPage.
+func (mr *MockBrokerMockRecorder) DeadLetterPage(ctx, offset, limit, newestFirst any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeadLetterPage", reflect.TypeOf((*MockBroker)(nil).DeadLetterPage), ctx, offset, limit, newestFirst)
+}
+
 // DeadLetters mocks base method.
 func (m *MockBroker) DeadLetters(ctx context.Context, limit int, cursor uint64) ([]DeadLetter, error) {
 	m.ctrl.T.Helper()

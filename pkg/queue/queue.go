@@ -37,6 +37,11 @@ type Broker interface {
 	// last dead letter to get the next page. The payload is never part of it.
 	DeadLetters(ctx context.Context, limit int, cursor uint64) ([]DeadLetter, error)
 
+	// DeadLetterPage returns one page of the dead letters in the order of the
+	// stream, newest first or oldest first, reading only the messages of the
+	// page.
+	DeadLetterPage(ctx context.Context, offset, limit int, newestFirst bool) ([]DeadLetter, error)
+
 	// CountDead returns how many dead letters there are.
 	CountDead(ctx context.Context) (int64, error)
 
