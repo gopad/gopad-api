@@ -405,29 +405,42 @@ Other user rules:
 Access tokens are how scripts, CI, the CLI, SDKs and SCIM clients authenticate
 without an interactive IdP session.
 
-- **Format:** `gpt_` plus random bytes and a checksum. The prefix allows secret
-  scanning. Only a **hash** (SHA-256) and a short non-secret prefix for display
-  are stored; the secret is shown once at creation.
-- **Kinds:** user tokens act as their owner and are created by that user.
-  Service accounts (a user flagged non-human, owned by a workspace or group,
-  without an IdP identity, for CI) are authorized exactly like a user. The SCIM
-  client does not use an access token: it authenticates with the static secret
-  `scim.token`.
-- **Properties:** name, owner, optional **scopes** (for example
-  `documents:read`, `documents:write`, `workspaces:admin`), optional expiry
-  (maximum lifetime configurable, default 1 year), `last_used_at`, `revoked_at`.
-- **Authorization:** a request with a token is authorized as its owner through
-  OpenFGA (§6.2) **and** must be allowed by the token scopes. A token can narrow
-  its owner's rights, never widen them. Lost or removed owner means the token is
-  dead; deactivating a user in SCIM kills all of their tokens.
-- **Management:** `POST /profile/tokens` and friends, only with an OIDC-backed
-  session (a token cannot create tokens). Revocation is immediate; verification
-  results may be cached for a few seconds in process.
-- **Hygiene:** rate-limited verification failures (§12), audit events for create,
-  use from a new address and revoke, constant-time comparison.
+- **Format:** `gpt_<kind>_<random><checksum>`: the prefix `gpt_` lets secret
+  scanners find a leaked token, the kind is `pat` (personal) or `sat` (service
+  account), the random part is 32 characters and the checksum (CRC-32 in base
+  62, 6 characters) lets the server refuse a mistyped token before any lookup.
+  Only the **SHA-256 hash** and a short non-secret display prefix (for example
+  `gpt_pat_AbCd`) are stored in `access_tokens`; the secret is shown once at
+  creation and is never part of a list, a log line, a trace attribute, a metric
+  label or an error. The hash is compared in constant time.
+- **Kinds:** personal tokens act as their owner and are created by that user at
+  `/profile/tokens`. **Service accounts** are users with `kind=service`: no
+  password, no IdP identity, they cannot sign in and they are not listed with
+  the people. Platform admins manage them at `/service-accounts` and their
+  tokens at `/service-accounts/{id}/tokens`. They exist in the authorization
+  model like any user (`user:<id>`). The SCIM client does not use an access
+  token: it authenticates with the static secret `scim.token`.
+- **Properties:** name, owner, scope `read` or `write`, expiry (the longest
+  lifetime is `auth.token.max_lifetime`, default one year, and also the default
+  expiry), `last_used_at` (written at most once a minute per token),
+  `revoked_at`.
+- **Authorization:** `Authorization: Bearer gpt_...` (or the `X-API-Key`
+  header) resolves to the owner, the request is authorized as `user:<owner>`
+  through `x-authz` exactly like a session, evaluated live at every request, so
+  a token never exceeds its owner and loses a right the moment the owner does.
+  The scope `read` narrows it further: only `GET`, `HEAD` and `OPTIONS`. An
+  expired or revoked token, an unknown one and one whose owner is inactive
+  (deactivated by an admin or through SCIM) all answer `401` without a
+  reason. Deactivating or deleting a service account revokes its tokens.
+- **Management:** only with a session of a signed in person: a request that was
+  authenticated by an access token cannot create, revoke or otherwise change
+  tokens or service accounts (`403`). Revocation is immediate.
+- **Hygiene:** the log, trace and metric key of a token request is the token
+  id (`auth.token_id` on the span), never the token. Audit events and rate
+  limiting of failed verifications follow with the rate limiter (§12).
 
-This replaces the HMAC-signed JWT in `pkg/token`; that package shrinks to the
-helpers for the access token format.
+`pkg/token` holds the access token format (`access.go`); the HMAC-signed JWT
+of the session is still there until the local login is removed (D6).
 
 ---
 
@@ -838,7 +851,7 @@ combination names the offending key and stops the process.
 | `tracing` | `endpoint`, `sample_ratio` |
 | `log` | `level` (`info`), `pretty`, `color` |
 | `database` | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options` |
-| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `session.secret` (signs session and state tokens, generated if empty), `session.expire` (lifetime of a session and its tokens), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`, `client.secret`) |
+| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `session.secret` (signs session and state tokens, generated if empty), `session.expire` (lifetime of a session and its tokens), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`, `client.secret`) |
 | `authz` | `mode` (`embedded`; `external`); embedded datastore `driver`, `address`, `port`, `username`, `password`, `name`, `options` (empty: the main database, SQLite gets its own file); external `api`, `store`, `token`, `tls.*` |
 | `queue` | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`); `dlq_max_age` (`720h`, how long a dead letter is kept) |
 | `upload` | `driver` (`file`; `s3`), `path` (`storage/uploads`), `perms`, `endpoint`, `bucket`, `region`, `access`, `secret`, `pathstyle`, `proxy` |
@@ -1127,6 +1140,7 @@ Recorded decisions, each reversible until the first stable release.
 
 | D17 | Routing and authorization derive from `openapi/v1.yaml`: every operation declares `x-authz`, the router is generated from the contract and `pkg/api/v1/authorize.go` is the one enforcement point (2026-12-28). | The hand-written chi tree and its per-route middleware duplicated the contract. |
 | D18 | Jobs that exhaust their deliveries or fail permanently are kept in the `JOBS_DLQ` stream (`queue.dlq_max_age`), listed, retried and discarded by platform admins through the API, the interface and `gopad-api dlq` (2026-12-28). | A job that is terminated is lost; an operator must be able to see and replay it. |
+| D19 | Access tokens are `gpt_<pat\|sat>_<random><checksum>`, stored as SHA-256 hash, scoped `read` or `write`, expiring (`auth.token.max_lifetime`), and valid only while their owner is active; service accounts are users of `kind=service` managed by platform admins; tokens never manage tokens (2026-12-28). | Machines and CI need non-interactive credentials that follow the owner's rights and that a leak cannot extend. |
 
 ---
 

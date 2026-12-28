@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -19,6 +20,8 @@ import (
 	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/upload"
 	"github.com/prometheus/client_golang/prometheus"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 )
 
 //go:generate oapi-codegen --config=config.yaml ../../../openapi/v1.yaml
@@ -111,6 +114,10 @@ func (a *API) Authentication(ctx context.Context, input *openapi3filter.Authenti
 			return fmt.Errorf("missing authorization header")
 		}
 
+		if token.IsAccess(strings.TrimSpace(header)) {
+			return a.authenticateAccessToken(ctx, input, strings.TrimSpace(header))
+		}
+
 		t, err := token.Verify(
 			a.config.Auth.Session.Secret,
 			strings.TrimSpace(
@@ -151,6 +158,10 @@ func (a *API) Authentication(ctx context.Context, input *openapi3filter.Authenti
 
 		if header == "" {
 			return fmt.Errorf("missing authorization bearer")
+		}
+
+		if raw := strings.TrimSpace(strings.TrimPrefix(header, "Bearer")); token.IsAccess(raw) {
+			return a.authenticateAccessToken(ctx, input, raw)
 		}
 
 		t, err := token.Verify(
@@ -235,6 +246,44 @@ func (a *API) Authentication(ctx context.Context, input *openapi3filter.Authenti
 		input.RequestValidationInput.Request.Context(),
 		authenticating,
 	)
+
+	return nil
+}
+
+// authenticateAccessToken authenticates a request with an access token. The
+// request acts as the owner of the token, and neither the token nor the reason
+// of a refusal ever reaches a log, a trace or the answer: the token id is the
+// key to follow a token by.
+func (a *API) authenticateAccessToken(ctx context.Context, input *openapi3filter.AuthenticationInput, raw string) error {
+	request := input.RequestValidationInput.Request
+
+	record, owner, err := a.storage.Tokens.Authenticate(ctx, raw)
+
+	if err != nil {
+		if !errors.Is(err, store.ErrInvalidAccessToken) {
+			slog.Error(
+				"Failed to authenticate access token",
+				slog.Any("error", err),
+				slog.String("operation", input.RequestValidationInput.Route.Operation.OperationID),
+			)
+		}
+
+		return fmt.Errorf("invalid access token")
+	}
+
+	trace.SpanFromContext(request.Context()).SetAttributes(
+		attribute.String("auth.token_id", record.ID),
+		attribute.String("enduser.id", owner.ID),
+	)
+
+	slog.Debug(
+		"Authenticated by access token",
+		slog.String("token", record.ID),
+		slog.String("operation", input.RequestValidationInput.Route.Operation.OperationID),
+	)
+
+	current.SetUser(request.Context(), owner)
+	current.SetToken(request.Context(), record)
 
 	return nil
 }

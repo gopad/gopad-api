@@ -24,6 +24,13 @@ const routes = [
   },
 
   {
+    name: 'access-tokens',
+    path: '/profile/tokens',
+    component: () => import('../feature/tokens/views/AccessTokens.vue'),
+    meta: { auth: true },
+  },
+
+  {
     name: 'users',
     path: '/admin/users',
     component: () => import('../feature/users/views/Users.vue'),
@@ -33,6 +40,13 @@ const routes = [
     name: 'groups',
     path: '/admin/groups',
     component: () => import('../feature/groups/views/Groups.vue'),
+    meta: { auth: true, admin: true },
+  },
+  {
+    name: 'service-accounts',
+    path: '/admin/service-accounts',
+    component: () =>
+      import('../feature/service-accounts/views/ServiceAccounts.vue'),
     meta: { auth: true, admin: true },
   },
   {

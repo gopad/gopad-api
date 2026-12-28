@@ -374,6 +374,21 @@ func (z *Authorizer) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// A token can narrow what its owner may do, never widen it: a token
+		// of the scope read only reads.
+		if record := current.GetToken(r.Context()); record != nil &&
+			record.Scope != model.AccessTokenScopeWrite &&
+			r.Method != http.MethodGet &&
+			r.Method != http.MethodHead &&
+			r.Method != http.MethodOptions {
+			z.api.RenderNotify(w, r, Notification{
+				Message: ToPtr("The access token may only read"),
+				Status:  ToPtr(http.StatusForbidden),
+			})
+
+			return
+		}
+
 		if rule.Authenticated {
 			next.ServeHTTP(w, r)
 			return
@@ -530,11 +545,25 @@ func (a *API) Resources(w http.ResponseWriter, r *http.Request) (context.Context
 		case "user_id":
 			record, err := a.storage.Users.Show(ctx, id)
 
+			// Service accounts have their own routes, a person's route does
+			// not reach them.
+			if err == nil && record.Kind == model.UserKindService {
+				err = store.ErrUserNotFound
+			}
+
 			if !a.loaded(w, r, err, "user", id, store.ErrUserNotFound) {
 				return ctx, false
 			}
 
 			ctx = context.WithValue(ctx, userContext, record)
+		case "service_account_id":
+			record, err := a.storage.ServiceAccounts.Show(ctx, id)
+
+			if !a.loaded(w, r, err, "service account", id, store.ErrServiceAccountNotFound) {
+				return ctx, false
+			}
+
+			ctx = context.WithValue(ctx, serviceAccountContext, record)
 		}
 	}
 

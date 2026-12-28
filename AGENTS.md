@@ -587,7 +587,7 @@ baseline in `SPEC.md`, parts of it are still being implemented):
 |---|---|---|
 | `server` | `GOPAD_API_SERVER_*` | HTTP listen address, public URL (`host`), TLS, frontend path, trusted proxies, `replicas` (chart hint), `strict` (refuse unsafe combinations) |
 | `database` | `GOPAD_API_DATABASE_*` | Driver, host, credentials (SQLite by default) |
-| `auth` | `GOPAD_API_AUTH_*` | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `dex.*` |
+| `auth` | `GOPAD_API_AUTH_*` | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `token.max_lifetime` of access tokens, `dex.*` |
 | `authz` | `GOPAD_API_AUTHZ_*` | `mode` embedded or external OpenFGA, embedded datastore |
 | `queue` | `GOPAD_API_QUEUE_*` | `driver` embedded or nats; `embedded.path` (default `storage/queue`), `embedded.store` (`file`; `memory` for tests), `dlq_max_age` (default `720h`) |
 | `upload` | `GOPAD_API_UPLOAD_*` | File storage (`file` or `s3`) |
@@ -868,9 +868,12 @@ that you did not run.
   in Gopad (`SPEC.md` P1, P4). Dex owns credentials; Gopad owns the user record.
 - Embedded components (Dex, OpenFGA, queue) work the same everywhere; a
   deployment chooses embedded or external in config, there is no `env` setting.
-- Access tokens are `gpt_<kind>_<random>`: hash-only storage with a display
-  prefix, shown once, scoped, expiring, revocable, never logged, and they cannot
-  create tokens. Their rights are the intersection of scopes and owner.
+- Access tokens are `gpt_<pat|sat>_<random><checksum>` (`pkg/token/access.go`):
+  hash-only storage with a display prefix, shown once, scoped `read` or `write`,
+  expiring, revocable, never logged (the token id is the key to log and trace
+  by), and they cannot create or change tokens or service accounts. Their rights
+  are the intersection of scope and owner, the owner is read at every request.
+  Service accounts are users with `kind=service`: no password, no sign in.
 - Secrets are returned by the API only at creation, never in list or detail
   responses or logs; stored secrets go through `pkg/secret`.
 - Never print, log, commit or paste secrets, tokens or `mise.local.toml`

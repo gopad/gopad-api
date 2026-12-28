@@ -1,4 +1,11 @@
-import { Group, LayoutDashboard, Skull, Users } from 'lucide-vue-next'
+import {
+  Group,
+  KeyRound,
+  LayoutDashboard,
+  Skull,
+  Users,
+  Bot,
+} from 'lucide-vue-next'
 import { computed } from 'vue'
 
 export function useNavigationLinks() {
@@ -9,6 +16,11 @@ export function useNavigationLinks() {
           name: 'Dashboard',
           url: `/`,
           icon: LayoutDashboard,
+        },
+        {
+          name: 'Access tokens',
+          url: `/profile/tokens`,
+          icon: KeyRound,
         },
       ],
       admin: [
@@ -21,6 +33,11 @@ export function useNavigationLinks() {
           name: 'Groups',
           url: `/admin/groups`,
           icon: Group,
+        },
+        {
+          name: 'Service accounts',
+          url: `/admin/service-accounts`,
+          icon: Bot,
         },
         {
           name: 'Dead letters',

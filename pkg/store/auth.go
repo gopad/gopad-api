@@ -229,6 +229,11 @@ func (s *Auth) ByCreds(ctx context.Context, username, password string) (*model.U
 		return record, err
 	}
 
+	// Service accounts act through access tokens only, they have no password.
+	if record.Kind == model.UserKindService {
+		return nil, ErrWrongCredentials
+	}
+
 	if err := bcrypt.CompareHashAndPassword(
 		[]byte(record.Hashword),
 		[]byte(password),
