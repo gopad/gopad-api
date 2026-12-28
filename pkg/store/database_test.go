@@ -3,10 +3,12 @@ package store
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gopad/gopad-api/pkg/authz"
 	"github.com/gopad/gopad-api/pkg/config"
 	"github.com/gopad/gopad-api/pkg/model"
 	"github.com/stretchr/testify/require"
@@ -16,7 +18,11 @@ import (
 // flow on the database the GOPAD_API_DATABASE_* settings name (a PostgreSQL or
 // MariaDB container of `mise run test:container up`), and is skipped without
 // them.
-func TestTokensOnTheConfiguredDatabase(t *testing.T) {
+// configuredStore opens the migrated database of the GOPAD_API_DATABASE_*
+// settings, the test is skipped without them.
+func configuredStore(t *testing.T, checker authz.Checker) *Store {
+	t.Helper()
+
 	driver := os.Getenv("GOPAD_API_DATABASE_DRIVER")
 
 	if driver == "" || driver == "sqlite3" {
@@ -44,7 +50,7 @@ func TestTokensOnTheConfiguredDatabase(t *testing.T) {
 		config.Scim{},
 		config.Encrypt{Passphrase: "0123456789abcdef0123456789abcdef"},
 		nil,
-		nil,
+		checker,
 	)
 	require.NoError(t, err)
 
@@ -52,10 +58,19 @@ func TestTokensOnTheConfiguredDatabase(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _, _ = storage.Close() })
 
-	ctx := context.Background()
-
-	_, err = storage.Migrate(ctx)
+	_, err = storage.Migrate(context.Background())
 	require.NoError(t, err)
+
+	return storage
+}
+
+// TestTokensOnTheConfiguredDatabase runs the migrations and the access token
+// flow on the database the GOPAD_API_DATABASE_* settings name (a PostgreSQL or
+// MariaDB container of `mise run test:container up`), and is skipped without
+// them.
+func TestTokensOnTheConfiguredDatabase(t *testing.T) {
+	storage := configuredStore(t, nil)
+	ctx := context.Background()
 
 	suffix := strings.ToLower(time.Now().Format("150405"))
 
@@ -82,5 +97,57 @@ func TestTokensOnTheConfiguredDatabase(t *testing.T) {
 	}
 
 	require.NoError(t, storage.Users.DeleteServiceAccount(ctx, account.ID))
+	require.NoError(t, storage.Users.Delete(ctx, owner.ID))
+}
+
+// TestWorkspacesOnTheConfiguredDatabase runs the workspace and document flow,
+// with the unique slugs, the scoping and the tuples, on the configured
+// database.
+func TestWorkspacesOnTheConfiguredDatabase(t *testing.T) {
+	checker, err := authz.New(config.Authz{
+		Driver:  "sqlite3",
+		Name:    filepath.Join(t.TempDir(), "authz.sqlite3"),
+		Options: map[string]string{"_pragma": "journal_mode(DELETE)"},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = checker.Close() })
+
+	storage := configuredStore(t, checker)
+	ctx := context.Background()
+	suffix := strings.ToLower(time.Now().Format("150405"))
+
+	owner := &model.User{Username: "ws-" + suffix, Email: "ws@example.com", Password: "secret", Active: true}
+	require.NoError(t, storage.Users.Create(ctx, owner))
+
+	view := storage.WithPrincipal(owner)
+
+	workspace := &model.Workspace{Name: "Notes " + suffix}
+	require.NoError(t, view.Workspaces.Create(ctx, workspace))
+
+	twin := &model.Workspace{Name: "Notes " + suffix}
+	require.NoError(t, view.Workspaces.Create(ctx, twin))
+	require.NotEqual(t, workspace.Slug, twin.Slug)
+
+	document := &model.Document{Title: "Ideas", Content: strings.Repeat("markdown ", 2000)}
+	require.NoError(t, view.Documents.Create(ctx, workspace, document))
+
+	same := &model.Document{Title: "Ideas", Slug: document.Slug}
+	require.Error(t, view.Documents.Create(ctx, workspace, same))
+	require.NoError(t, view.Documents.Create(ctx, twin, &model.Document{Title: "Ideas"}))
+
+	found, err := view.Documents.Show(ctx, workspace, document.Slug)
+	require.NoError(t, err)
+	require.Equal(t, document.Content, found.Content)
+
+	_, err = view.Documents.Show(ctx, twin, document.ID)
+	require.ErrorIs(t, err, ErrDocumentNotFound)
+
+	records, total, err := view.Workspaces.List(ctx, model.ListParams{Limit: 10})
+	require.NoError(t, err)
+	require.Equal(t, int64(2), total)
+	require.Len(t, records, 2)
+
+	require.NoError(t, view.Workspaces.Delete(ctx, workspace.ID))
+	require.NoError(t, view.Workspaces.Delete(ctx, twin.ID))
 	require.NoError(t, storage.Users.Delete(ctx, owner.ID))
 }

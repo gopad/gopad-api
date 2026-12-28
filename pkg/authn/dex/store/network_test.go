@@ -62,6 +62,10 @@ func networkDB(t *testing.T) *bun.DB {
 func TestConformanceOnTheNetworkedDatabase(t *testing.T) {
 	db := networkDB(t)
 
+	// The table of the suite is not the one of the migrations, which create it
+	// in the same database later.
+	t.Cleanup(func() { _ = store.DropTable(context.Background(), db) })
+
 	// Every test starts with an empty table.
 	newStorage := func(t *testing.T) storage.Storage {
 		require.NoError(t, store.DropTable(context.Background(), db))
