@@ -17,7 +17,7 @@ func TestPrintRoutesTable(t *testing.T) {
 
 	text := out.String()
 	require.Contains(t, text, "METHOD")
-	require.Regexp(t, `GET\s+/auth/providers\s+ListProviders\s+public`, text)
+	require.Regexp(t, `GET\s+/auth/config\s+ShowAuthConfig\s+public`, text)
 	require.Regexp(t, `GET\s+/groups\s+ListGroups\s+authenticated \(list group\)`, text)
 	require.Regexp(t, `DELETE\s+/groups/\{group_id\}\s+DeleteGroup\s+admin platform:gopad`, text)
 }

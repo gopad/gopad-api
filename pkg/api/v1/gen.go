@@ -321,10 +321,19 @@ type AccessTokenCreated struct {
 	Token AccessToken `json:"token"`
 }
 
-// AuthToken defines model for AuthToken.
-type AuthToken struct {
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-	Token     *string    `json:"token,omitempty"`
+// AuthConfig The issuers a client can sign in at
+type AuthConfig struct {
+	Issuers []AuthIssuer `json:"issuers"`
+}
+
+// AuthIssuer An OpenID Connect issuer a client can sign in at
+type AuthIssuer struct {
+	ClientId string    `json:"client_id"`
+	Display  *string   `json:"display,omitempty"`
+	Icon     *string   `json:"icon,omitempty"`
+	Issuer   string    `json:"issuer"`
+	Name     string    `json:"name"`
+	Scopes   *[]string `json:"scopes,omitempty"`
 }
 
 // DeadLetter Model to represent a job that gave up, without its payload
@@ -369,14 +378,6 @@ type Profile struct {
 	Profile   *string      `json:"profile,omitempty"`
 	UpdatedAt *time.Time   `json:"updated_at,omitempty"`
 	Username  *string      `json:"username,omitempty"`
-}
-
-// Provider Model to represent auth provider
-type Provider struct {
-	Display *string `json:"display,omitempty"`
-	Driver  *string `json:"driver,omitempty"`
-	Icon    *string `json:"icon,omitempty"`
-	Name    *string `json:"name,omitempty"`
 }
 
 // ServiceAccount Model to represent a service account
@@ -436,15 +437,6 @@ type Validation struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// AuthCodeParam defines model for AuthCodeParam.
-type AuthCodeParam = string
-
-// AuthProviderParam defines model for AuthProviderParam.
-type AuthProviderParam = string
-
-// AuthStateParam defines model for AuthStateParam.
-type AuthStateParam = string
-
 // DeadLetterSequence defines model for DeadLetterParam.
 type DeadLetterSequence = uint64
 
@@ -492,8 +484,8 @@ type ActionFailedError = Notification
 // AlreadyAttachedError Generic response for errors and validations
 type AlreadyAttachedError = Notification
 
-// BadCredentialsError Generic response for errors and validations
-type BadCredentialsError = Notification
+// AuthConfigResponse The issuers a client can sign in at
+type AuthConfigResponse = AuthConfig
 
 // BadRequestError Generic response for errors and validations
 type BadRequestError = Notification
@@ -530,12 +522,6 @@ type GroupsResponse struct {
 // InternalServerError Generic response for errors and validations
 type InternalServerError = Notification
 
-// InvalidTokenError Generic response for errors and validations
-type InvalidTokenError = Notification
-
-// LoginResponse defines model for LoginResponse.
-type LoginResponse = AuthToken
-
 // NotAttachedError Generic response for errors and validations
 type NotAttachedError = Notification
 
@@ -547,15 +533,6 @@ type NotFoundError = Notification
 
 // ProfileResponse Model to represent profile
 type ProfileResponse = Profile
-
-// ProvidersResponse defines model for ProvidersResponse.
-type ProvidersResponse struct {
-	Providers []Provider `json:"providers"`
-	Total     int64      `json:"total"`
-}
-
-// RefreshResponse defines model for RefreshResponse.
-type RefreshResponse = AuthToken
 
 // ServiceAccountResponse Model to represent a service account
 type ServiceAccountResponse = ServiceAccount
@@ -570,9 +547,6 @@ type ServiceAccountsResponse struct {
 
 // SuccessMessage Generic response for errors and validations
 type SuccessMessage = Notification
-
-// TokenResponse defines model for TokenResponse.
-type TokenResponse = AuthToken
 
 // UserGroupsResponse defines model for UserGroupsResponse.
 type UserGroupsResponse struct {
@@ -645,17 +619,6 @@ type GroupUserPermBody struct {
 	User string `json:"user"`
 }
 
-// LoginAuthBody defines model for LoginAuthBody.
-type LoginAuthBody struct {
-	Password string `json:"password"`
-	Username string `json:"username"`
-}
-
-// RedirectAuthBody defines model for RedirectAuthBody.
-type RedirectAuthBody struct {
-	Token string `json:"token"`
-}
-
 // UpdateGroupBody defines model for UpdateGroupBody.
 type UpdateGroupBody struct {
 	Name *string `json:"name,omitempty"`
@@ -714,26 +677,6 @@ type ListDeadLettersParams struct {
 
 // ListDeadLettersParamsOrder defines parameters for ListDeadLetters.
 type ListDeadLettersParamsOrder string
-
-// LoginAuthJSONBody defines body for LoginAuth for application/json ContentType.
-type LoginAuthJSONBody struct {
-	Password string `json:"password"`
-	Username string `json:"username"`
-}
-
-// RedirectAuthJSONBody defines body for RedirectAuth for application/json ContentType.
-type RedirectAuthJSONBody struct {
-	Token string `json:"token"`
-}
-
-// CallbackProviderParams defines parameters for CallbackProvider.
-type CallbackProviderParams struct {
-	// State Auth state
-	State *AuthStateParam `form:"state,omitempty" json:"state,omitempty"`
-
-	// Code Auth code
-	Code *AuthCodeParam `form:"code,omitempty" json:"code,omitempty"`
-}
 
 // ListGroupsParams defines parameters for ListGroups.
 type ListGroupsParams struct {
@@ -988,12 +931,6 @@ type PermitUserGroupJSONBody struct {
 	Perm  string `json:"perm"`
 }
 
-// LoginAuthJSONRequestBody defines body for LoginAuth for application/json ContentType.
-type LoginAuthJSONRequestBody LoginAuthJSONBody
-
-// RedirectAuthJSONRequestBody defines body for RedirectAuth for application/json ContentType.
-type RedirectAuthJSONRequestBody RedirectAuthJSONBody
-
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody CreateGroupJSONBody
 
@@ -1050,24 +987,9 @@ type ServerInterface interface {
 	// RetryDeadLetter Put a dead letter back on its queue as a new job
 	// (POST /admin/dead-letters/{sequence}/retry)
 	RetryDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterSequence DeadLetterSequence)
-	// LoginAuth Authenticate an user by credentials
-	// (POST /auth/login)
-	LoginAuth(w http.ResponseWriter, r *http.Request)
-	// ListProviders Fetch the available auth providers
-	// (GET /auth/providers)
-	ListProviders(w http.ResponseWriter, r *http.Request)
-	// RedirectAuth Retrieve real token after redirect
-	// (POST /auth/redirect)
-	RedirectAuth(w http.ResponseWriter, r *http.Request)
-	// RefreshAuth Refresh an auth token before it expires
-	// (GET /auth/refresh)
-	RefreshAuth(w http.ResponseWriter, r *http.Request)
-	// CallbackProvider Callback to parse the defined provider
-	// (GET /auth/{provider}/callback)
-	CallbackProvider(w http.ResponseWriter, r *http.Request, provider AuthProviderParam, params CallbackProviderParams)
-	// RequestProvider Request the redirect to defined provider
-	// (GET /auth/{provider}/request)
-	RequestProvider(w http.ResponseWriter, r *http.Request, provider AuthProviderParam)
+	// ShowAuthConfig Fetch how a client signs in at the identity provider
+	// (GET /auth/config)
+	ShowAuthConfig(w http.ResponseWriter, r *http.Request)
 	// ListGroups Fetch all available groups
 	// (GET /groups)
 	ListGroups(w http.ResponseWriter, r *http.Request, params ListGroupsParams)
@@ -1184,39 +1106,9 @@ func (_ Unimplemented) RetryDeadLetter(w http.ResponseWriter, r *http.Request, d
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// LoginAuth Authenticate an user by credentials
-// (POST /auth/login)
-func (_ Unimplemented) LoginAuth(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListProviders Fetch the available auth providers
-// (GET /auth/providers)
-func (_ Unimplemented) ListProviders(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RedirectAuth Retrieve real token after redirect
-// (POST /auth/redirect)
-func (_ Unimplemented) RedirectAuth(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RefreshAuth Refresh an auth token before it expires
-// (GET /auth/refresh)
-func (_ Unimplemented) RefreshAuth(w http.ResponseWriter, r *http.Request) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// CallbackProvider Callback to parse the defined provider
-// (GET /auth/{provider}/callback)
-func (_ Unimplemented) CallbackProvider(w http.ResponseWriter, r *http.Request, provider AuthProviderParam, params CallbackProviderParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RequestProvider Request the redirect to defined provider
-// (GET /auth/{provider}/request)
-func (_ Unimplemented) RequestProvider(w http.ResponseWriter, r *http.Request, provider AuthProviderParam) {
+// ShowAuthConfig Fetch how a client signs in at the identity provider
+// (GET /auth/config)
+func (_ Unimplemented) ShowAuthConfig(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1539,134 +1431,11 @@ func (siw *ServerInterfaceWrapper) RetryDeadLetter(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// LoginAuth operation middleware
-func (siw *ServerInterfaceWrapper) LoginAuth(w http.ResponseWriter, r *http.Request) {
+// ShowAuthConfig operation middleware
+func (siw *ServerInterfaceWrapper) ShowAuthConfig(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.LoginAuth(w, r)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListProviders operation middleware
-func (siw *ServerInterfaceWrapper) ListProviders(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListProviders(w, r)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RedirectAuth operation middleware
-func (siw *ServerInterfaceWrapper) RedirectAuth(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RedirectAuth(w, r)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RefreshAuth operation middleware
-func (siw *ServerInterfaceWrapper) RefreshAuth(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RefreshAuth(w, r)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CallbackProvider operation middleware
-func (siw *ServerInterfaceWrapper) CallbackProvider(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "provider" -------------
-	var provider AuthProviderParam
-
-	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CallbackProviderParams
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "code" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CallbackProvider(w, r, provider, params)
-	}))
-
-	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
-		handler = siw.HandlerMiddlewares[i](handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RequestProvider operation middleware
-func (siw *ServerInterfaceWrapper) RequestProvider(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "provider" -------------
-	var provider AuthProviderParam
-
-	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RequestProvider(w, r, provider)
+		siw.Handler.ShowAuthConfig(w, r)
 	}))
 
 	for i := len(siw.HandlerMiddlewares) - 1; i >= 0; i-- {
@@ -2948,22 +2717,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/auth/{provider}/request", wrapper.RequestProvider)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/auth/{provider}/callback", wrapper.CallbackProvider)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/auth/providers", wrapper.ListProviders)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/auth/redirect", wrapper.RedirectAuth)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/auth/login", wrapper.LoginAuth)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/auth/refresh", wrapper.RefreshAuth)
+		r.Get(options.BaseURL+"/auth/config", wrapper.ShowAuthConfig)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/profile/self", wrapper.ShowProfile)
@@ -3076,83 +2830,77 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,13 +17,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	v1 "github.com/gopad/gopad-api/pkg/api/v1"
+	"github.com/gopad/gopad-api/pkg/authn"
+	"github.com/gopad/gopad-api/pkg/authn/dex"
 	"github.com/gopad/gopad-api/pkg/config"
 	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/model"
 	"github.com/gopad/gopad-api/pkg/store"
-	"github.com/gopad/gopad-api/pkg/token"
 	"github.com/gopad/gopad-api/pkg/upload"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type tokenServer struct {
@@ -30,10 +34,17 @@ type tokenServer struct {
 	storage *store.Store
 	admin   *model.User
 	person  *model.User
-	secret  string
+	issuer  *dex.Embedded
 }
 
 func newTokenServer(t *testing.T) *tokenServer {
+	t.Helper()
+
+	return newTokenServerWith(t, nil)
+}
+
+// newTokenServerWith changes the configuration before the server is built.
+func newTokenServerWith(t *testing.T, mutate func(*config.Config)) *tokenServer {
 	t.Helper()
 
 	dir := t.TempDir()
@@ -69,10 +80,36 @@ func newTokenServer(t *testing.T) *tokenServer {
 	person := &model.User{Username: "alice", Email: "alice@example.com", Password: "secret", Active: true}
 	require.NoError(t, storage.Users.Create(context.Background(), person))
 
-	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), nil, uploads, storage, nil)
+	cfg.Server.Host = "http://gopad.test"
+	cfg.Auth.Mode = config.AuthModeEmbedded
+	cfg.Auth.Dex.LocalUsers = true
+	cfg.Auth.Dex.Storage.Driver = "memory"
+
+	if mutate != nil {
+		mutate(cfg)
+	}
+
+	issuer, err := dex.New(context.Background(), cfg, cfg.Database, dex.Options{PasswordGrant: true, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	require.NoError(t, err)
+	t.Cleanup(issuer.Close)
+
+	issuers, err := authn.Issuers(cfg)
 	require.NoError(t, err)
 
-	return &tokenServer{t: t, mux: mux, storage: storage, admin: admin, person: person, secret: cfg.Auth.Session.Secret}
+	identity, err := authn.New(issuers, issuer.Client())
+	require.NoError(t, err)
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(testPassword), 10)
+	require.NoError(t, err)
+
+	for _, user := range []*model.User{admin, person} {
+		require.NoError(t, issuer.SetPassword(context.Background(), "", user.Username, user.Email, string(hash), false))
+	}
+
+	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), identity, issuers, nil, uploads, storage, nil)
+	require.NoError(t, err)
+
+	return &tokenServer{t: t, mux: mux, storage: storage, admin: admin, person: person, issuer: issuer}
 }
 
 func (s *tokenServer) do(method, path, body string, header map[string]string) *httptest.ResponseRecorder {
@@ -94,14 +131,33 @@ func (s *tokenServer) do(method, path, body string, header map[string]string) *h
 	return rec
 }
 
-// session is the credential of a signed in person, the signed session token.
+// testPassword is the password of the local users of the test issuer.
+const testPassword = "correct-horse-battery"
+
+// session signs the user in at the embedded issuer and returns the access
+// token, the credential of a signed in person.
 func (s *tokenServer) session(user *model.User) map[string]string {
 	s.t.Helper()
 
-	signed, err := token.Authed(s.secret, time.Hour, user.ID, user.Username, user.Email, user.Fullname, user.Admin)
+	res, err := s.issuer.Client().PostForm(s.issuer.Issuer()+"/token", url.Values{
+		"grant_type": {"password"},
+		"client_id":  {authn.WebClientID},
+		"username":   {user.Email},
+		"password":   {testPassword},
+		"scope":      {"openid email profile groups"},
+	})
 	require.NoError(s.t, err)
 
-	return bearer(signed)
+	defer func() { _ = res.Body.Close() }()
+
+	var body struct {
+		AccessToken string `json:"access_token"`
+	}
+
+	require.NoError(s.t, json.NewDecoder(res.Body).Decode(&body))
+	require.NotEmpty(s.t, body.AccessToken)
+
+	return bearer(body.AccessToken)
 }
 
 func bearer(secret string) map[string]string {
@@ -278,7 +334,7 @@ func TestServiceAccounts(t *testing.T) {
 
 	// A password is no credential, whatever the scheme.
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.SetBasicAuth("boss", "secret")
+	req.SetBasicAuth("boss", testPassword)
 	require.Equal(t, http.StatusUnauthorized, s.do(http.MethodGet, "/profile/self", "", map[string]string{"Authorization": req.Header.Get("Authorization")}).Code)
 
 	rec = s.do(http.MethodPost, "/service-accounts/"+account.ID+"/tokens", `{"name":"ci"}`, s.session(s.admin))

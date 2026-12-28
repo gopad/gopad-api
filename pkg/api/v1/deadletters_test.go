@@ -29,7 +29,7 @@ func deadLetterServer(t *testing.T, user *model.User) (http.Handler, queue.Broke
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = broker.Close() })
 
-	api := New(&config.Config{}, nil, nil, nil, newTestStore(t, &fakeChecker{}), broker)
+	api := New(&config.Config{}, nil, nil, nil, nil, newTestStore(t, &fakeChecker{}), broker)
 
 	spec, err := GetSpec()
 	require.NoError(t, err)

@@ -298,3 +298,20 @@ func (s *Tokens) Authenticate(ctx context.Context, raw string) (*model.AccessTok
 
 	return record, owner, nil
 }
+
+// tokenGrace is how long an expired or revoked token stays in the table, so
+// that the last use and the owner can still be looked up.
+const tokenGrace = 30 * 24 * time.Hour
+
+// Cleanup removes the tokens that expired or were revoked longer than the
+// grace period ago.
+func (s *Tokens) Cleanup(ctx context.Context) error {
+	limit := time.Now().UTC().Add(-tokenGrace)
+
+	_, err := s.client.handle.NewDelete().
+		Model((*model.AccessToken)(nil)).
+		Where("expires_at < ? OR revoked_at < ?", limit, limit).
+		Exec(ctx)
+
+	return err
+}

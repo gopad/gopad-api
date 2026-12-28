@@ -10,6 +10,7 @@ import (
 
 	"github.com/cenkalti/backoff/v7"
 	"github.com/gopad/gopad-api/pkg/authn"
+	"github.com/gopad/gopad-api/pkg/authn/dex"
 	"github.com/gopad/gopad-api/pkg/authz"
 	"github.com/gopad/gopad-api/pkg/command/common"
 	"github.com/gopad/gopad-api/pkg/command/flags"
@@ -19,7 +20,6 @@ import (
 	"github.com/gopad/gopad-api/pkg/metrics"
 	"github.com/gopad/gopad-api/pkg/queue"
 	"github.com/gopad/gopad-api/pkg/router"
-	"github.com/gopad/gopad-api/pkg/secret"
 	"github.com/gopad/gopad-api/pkg/store"
 	"github.com/gopad/gopad-api/pkg/tracing"
 	"github.com/gopad/gopad-api/pkg/version"
@@ -79,9 +79,30 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 	flushTracing := tracing.Flusher(shutdownTracing)
 	defer flushTracing()
 
-	identity, err := authn.New(
-		authn.WithProviders(cfg.Auth.Providers),
+	issuers, err := authn.Issuers(cfg)
+
+	if err != nil {
+		common.Fail(err, "Failed to setup identity")
+	}
+
+	var (
+		embedded     *dex.Embedded
+		issuerClient *http.Client
 	)
+
+	if cfg.Auth.Mode == config.AuthModeEmbedded {
+		embedded, err = dex.New(ctx, cfg, cfg.Database, dex.Options{Logger: slog.Default()})
+
+		if err != nil {
+			common.Fail(err, "Failed to start the embedded identity provider")
+		}
+
+		defer embedded.Close()
+
+		issuerClient = embedded.Client()
+	}
+
+	identity, err := authn.New(issuers, issuerClient)
 
 	if err != nil {
 		common.Fail(err, "Failed to setup identity")
@@ -195,51 +216,10 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 	}
 
 	if cfg.Admin.Create {
-		username, err := config.Value(cfg.Admin.Username)
-
-		if err != nil {
-			common.Fail(err, "Failed to parse admin username secret")
-		}
-
-		password, err := config.Value(cfg.Admin.Password)
-
-		if err != nil {
-			common.Fail(err, "Failed to parse admin password secret")
-		}
-
-		if password == "" {
-			password = secret.Generate(24)
-
-			slog.Warn(
-				"No admin password configured, generated a random one, it is shown only once",
-				slog.String("username", username),
-				slog.String("password", password),
-			)
-		}
-
-		email, err := config.Value(cfg.Admin.Email)
-
-		if err != nil {
-			common.Fail(err, "Failed to parse admin email secret")
-		}
-
-		if err := storage.Admin(
-			username,
-			password,
-			email,
-			cfg.Admin.PasswordPolicy,
-		); err != nil {
+		if err := bootstrapAdmin(ccmd.Context(), cfg, storage, embedded); err != nil {
 			slog.Warn(
 				"Failed to create admin",
 				slog.Any("error", err),
-				slog.String("username", username),
-				slog.String("email", email),
-			)
-		} else {
-			slog.Info(
-				"Admin successfully stored",
-				slog.String("username", username),
-				slog.String("email", email),
 			)
 		}
 	}
@@ -254,6 +234,8 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 		cfg,
 		registry,
 		identity,
+		issuers,
+		dexHandler(embedded),
 		uploads,
 		storage,
 		broker,
@@ -376,7 +358,7 @@ func serverAction(ccmd *cobra.Command, _ []string) {
 				jobs.Job{
 					Name:  "cleanup",
 					Every: cleanupInterval,
-					Run:   storage.Users.CleanupRedirectTokens,
+					Run:   storage.Tokens.Cleanup,
 				},
 			)
 

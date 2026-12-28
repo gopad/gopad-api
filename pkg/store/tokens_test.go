@@ -181,16 +181,13 @@ func TestServiceAccountTokens(t *testing.T) {
 	require.True(t, account.Active)
 	require.Empty(t, account.Hashword)
 
-	// Not listed as a person, not able to sign in with a password.
+	// Not listed as a person.
 	users, _, err := storage.Users.List(ctx, model.ListParams{})
 	require.NoError(t, err)
 
 	for _, user := range users {
 		require.NotEqual(t, account.ID, user.ID)
 	}
-
-	_, err = storage.Auth.ByCreds(ctx, "deploy-bot", "")
-	require.ErrorIs(t, err, ErrWrongCredentials)
 
 	accounts, total, err := storage.ServiceAccounts.List(ctx, model.ListParams{})
 	require.NoError(t, err)
@@ -254,4 +251,32 @@ func TestTokenKindMustMatchOwner(t *testing.T) {
 
 	_, _, err = storage.Tokens.Authenticate(ctx, forged.Secret)
 	require.ErrorIs(t, err, ErrInvalidAccessToken)
+}
+
+func TestTokensCleanupKeepsRecentOnes(t *testing.T) {
+	storage, owner := newTokenFixture(t)
+	ctx := context.Background()
+
+	keep, _, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "keep", MaxLifetime: time.Hour})
+	require.NoError(t, err)
+
+	old, _, err := storage.Tokens.Create(ctx, CreateToken{Owner: owner, Name: "old", MaxLifetime: time.Hour})
+	require.NoError(t, err)
+
+	_, err = storage.handle.NewUpdate().
+		Model((*model.AccessToken)(nil)).
+		Set("expires_at = ?", time.Now().Add(-60*24*time.Hour)).
+		Where("id = ?", old.ID).
+		Exec(ctx)
+	require.NoError(t, err)
+
+	require.NoError(t, storage.Tokens.Cleanup(ctx))
+
+	count, err := storage.handle.NewSelect().Model((*model.AccessToken)(nil)).Where("id = ?", keep.ID).Count(ctx)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, count)
+
+	count, err = storage.handle.NewSelect().Model((*model.AccessToken)(nil)).Where("id = ?", old.ID).Count(ctx)
+	require.NoError(t, err)
+	require.Zero(t, count)
 }

@@ -99,7 +99,7 @@ func (s stub) ListGroups(w http.ResponseWriter, r *http.Request, _ ListGroupsPar
 	s.answer(w, r)
 }
 func (s stub) CreateGroup(w http.ResponseWriter, r *http.Request) { s.answer(w, r) }
-func (s stub) ListProviders(w http.ResponseWriter, r *http.Request) {
+func (s stub) ShowAuthConfig(w http.ResponseWriter, r *http.Request) {
 	s.answer(w, r)
 }
 
@@ -219,7 +219,7 @@ func TestAuthorizer(t *testing.T) {
 	group := &model.Group{Name: "devs"}
 	require.NoError(t, storage.WithPrincipal(admin).Groups.Create(ctx, group))
 
-	api := New(&config.Config{}, metrics.New(metrics.WithNamespace("test")), nil, nil, storage, nil)
+	api := New(&config.Config{}, metrics.New(metrics.WithNamespace("test")), nil, nil, nil, storage, nil)
 
 	checker.allowed["user:"+owner.ID+" admin group:"+group.ID] = true
 
@@ -234,7 +234,7 @@ func TestAuthorizer(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"public without user", real, "/auth/providers", nil, http.StatusOK, ""},
+		{"public without user", real, "/auth/config", nil, http.StatusOK, ""},
 		{"authenticated without user", real, "/groups", nil, http.StatusUnauthorized, ""},
 		{"list for user", real, "/groups", owner, http.StatusOK, ""},
 		{"platform denied", real, "/groups/" + group.ID, owner, http.StatusForbidden, ""},
@@ -288,7 +288,7 @@ func TestAuthorizer(t *testing.T) {
 func TestAuthorizerCountsUndecidableChecks(t *testing.T) {
 	storage := newTestStore(t, &fakeChecker{})
 	registry := metrics.New(metrics.WithNamespace("test"))
-	api := New(&config.Config{}, registry, nil, nil, storage, nil)
+	api := New(&config.Config{}, registry, nil, nil, nil, storage, nil)
 
 	user := &model.User{Username: "owner", Email: "owner@example.com", Password: "secret", Active: true}
 	require.NoError(t, storage.Users.Create(context.Background(), user))
@@ -320,7 +320,7 @@ func TestAuthorizerCountsUndecidableChecks(t *testing.T) {
 
 func TestAuthorizerUnknownOperationFailsClosed(t *testing.T) {
 	storage := newTestStore(t, &fakeChecker{})
-	api := New(&config.Config{}, nil, nil, nil, storage, nil)
+	api := New(&config.Config{}, nil, nil, nil, nil, storage, nil)
 
 	authorizer, err := api.Authorizer(&openapi3.T{Paths: openapi3.NewPaths()}, "/api/v1")
 	require.NoError(t, err)
@@ -384,7 +384,6 @@ func TestSessionOperations(t *testing.T) {
 	}
 
 	require.ElementsMatch(t, []string{
-		"RefreshAuth",
 		"ListProfileTokens", "CreateProfileToken", "DeleteProfileToken",
 		"ListServiceAccounts", "CreateServiceAccount", "ShowServiceAccount", "UpdateServiceAccount", "DeleteServiceAccount",
 		"ListServiceAccountTokens", "CreateServiceAccountToken", "DeleteServiceAccountToken",

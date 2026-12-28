@@ -42,7 +42,7 @@ func TestServerRoutesTheContract(t *testing.T) {
 	_, err = storage.Migrate(context.Background())
 	require.NoError(t, err)
 
-	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), nil, uploads, storage, nil)
+	mux, err := Server(cfg, metrics.New(metrics.WithNamespace("test")), nil, nil, nil, uploads, storage, nil)
 	require.NoError(t, err)
 
 	tests := []struct {
@@ -63,9 +63,8 @@ func TestServerRoutesTheContract(t *testing.T) {
 		require.Equal(t, tt.status, rec.Code, "%s %s: %s", tt.method, tt.path, rec.Body.String())
 	}
 
-	// A public operation passes the authorization, the handler itself needs
-	// an identity provider that this test does not set up.
+	// A public operation needs no credential.
 	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/providers", nil))
-	require.NotContains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, rec.Code)
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/auth/config", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
 }

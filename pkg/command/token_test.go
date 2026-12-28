@@ -52,7 +52,7 @@ func tokenFixture(t *testing.T) (*store.Store, *config.Config, http.Handler) {
 	admin := &model.User{Username: conf.Admin.Username, Email: "admin@example.com", Password: "secret", Active: true, Admin: true}
 	require.NoError(t, storage.Users.Create(context.Background(), admin))
 
-	handler, err := router.Server(conf, metrics.New(metrics.WithNamespace("test")), nil, uploads, storage, nil)
+	handler, err := router.Server(conf, metrics.New(metrics.WithNamespace("test")), nil, nil, nil, uploads, storage, nil)
 	require.NoError(t, err)
 
 	return storage, conf, handler
