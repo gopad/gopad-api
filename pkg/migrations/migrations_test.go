@@ -26,3 +26,22 @@ func TestMigrationsDropIndexesThroughTheHelper(t *testing.T) {
 		require.False(t, strings.Contains(string(content), "NewDropIndex"), "%s drops an index without dropIndex", file)
 	}
 }
+
+// Identifiers are ULIDs with 26 characters, a column of another width would
+// reject them on databases enforcing the length.
+func TestMigrationsUseColumnsWideEnoughForULIDs(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+
+	for _, file := range files {
+		if strings.HasSuffix(file, "_test.go") {
+			continue
+		}
+
+		content, err := os.ReadFile(file)
+		require.NoError(t, err)
+
+		require.False(t, strings.Contains(string(content), "varchar(20)"), "%s still has a 20 character column", file)
+	}
+}

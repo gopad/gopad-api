@@ -25,7 +25,7 @@ const (
 type User struct {
 	bun.BaseModel `bun:"table:users"`
 
-	ID        string       `bun:",pk,type:varchar(20)"`
+	ID        string       `bun:",pk,type:varchar(26)"`
 	Scim      string       `bun:"type:varchar(255)"`
 	Username  string       `bun:",unique,type:varchar(255)"`
 	Password  string       `bun:"-"`

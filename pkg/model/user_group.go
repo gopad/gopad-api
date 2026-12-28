@@ -26,9 +26,9 @@ const (
 type UserGroup struct {
 	bun.BaseModel `bun:"table:user_groups"`
 
-	UserID    string    `bun:",pk,type:varchar(20)"`
+	UserID    string    `bun:",pk,type:varchar(26)"`
 	User      *User     `bun:"rel:belongs-to,join:user_id=id"`
-	GroupID   string    `bun:",pk,type:varchar(20)"`
+	GroupID   string    `bun:",pk,type:varchar(26)"`
 	Group     *Group    `bun:"rel:belongs-to,join:group_id=id"`
 	Perm      string    `bun:"type:varchar(32)"`
 	CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`

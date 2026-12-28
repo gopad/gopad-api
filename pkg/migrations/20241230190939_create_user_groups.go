@@ -12,8 +12,8 @@ func init() {
 		type UserGroup struct {
 			bun.BaseModel `bun:"table:user_groups"`
 
-			UserID    string    `bun:",pk,type:varchar(20)"`
-			GroupID   string    `bun:",pk,type:varchar(20)"`
+			UserID    string    `bun:",pk,type:varchar(26)"`
+			GroupID   string    `bun:",pk,type:varchar(26)"`
 			Perm      string    `bun:"type:varchar(32)"`
 			CreatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`
 			UpdatedAt time.Time `bun:",nullzero,notnull,default:current_timestamp"`

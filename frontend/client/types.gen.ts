@@ -33,6 +33,9 @@ export type AuthIssuer = {
  * Model to represent profile
  */
 export type Profile = {
+  /**
+   * A ULID
+   */
   id?: string
   username?: string
   password?: string
@@ -53,6 +56,9 @@ export type Profile = {
  * Model to represent group
  */
 export type Group = {
+  /**
+   * A ULID
+   */
   id?: string
   slug?: string
   name?: string
@@ -66,6 +72,9 @@ export type Group = {
  * An access token without its secret
  */
 export type AccessToken = {
+  /**
+   * A ULID
+   */
   id: string
   name: string
   prefix: string
@@ -90,6 +99,9 @@ export type AccessTokenCreated = AccessToken & {
  * A non-interactive user for automation
  */
 export type ServiceAccount = {
+  /**
+   * A ULID
+   */
   id: string
   username: string
   fullname?: string
@@ -120,6 +132,9 @@ export type DeadLetter = {
  * Model to represent user
  */
 export type User = {
+  /**
+   * A ULID
+   */
   id?: string
   username?: string
   password?: string
@@ -187,6 +202,9 @@ export type Validation = {
  * Model to represent profile
  */
 export type ProfileWritable = {
+  /**
+   * A ULID
+   */
   id?: string
   username?: string
   password?: string
@@ -201,6 +219,9 @@ export type ProfileWritable = {
  * Model to represent group
  */
 export type GroupWritable = {
+  /**
+   * A ULID
+   */
   id?: string
   slug?: string
   name?: string
@@ -212,6 +233,9 @@ export type GroupWritable = {
  * Model to represent user
  */
 export type UserWritable = {
+  /**
+   * A ULID
+   */
   id?: string
   username?: string
   password?: string

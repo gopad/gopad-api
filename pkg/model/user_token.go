@@ -33,10 +33,10 @@ const (
 type UserToken struct {
 	bun.BaseModel `bun:"table:user_tokens"`
 
-	ID        string        `bun:",pk,type:varchar(20)"`
-	UserID    string        `bun:"type:varchar(20)"`
+	ID        string        `bun:",pk,type:varchar(26)"`
+	UserID    string        `bun:"type:varchar(26)"`
 	User      *User         `bun:"rel:belongs-to,join:user_id=id"`
-	Kind      UserTokenKind `bun:"type:varchar(128)"`
+	Kind      UserTokenKind `bun:"type:varchar(16)"`
 	Token     string        `bun:",unique,type:varchar(128)"`
 	Name      string        `bun:"type:varchar(255)"`
 	Prefix    string        `bun:"type:varchar(16)"`

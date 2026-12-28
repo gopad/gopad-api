@@ -15,8 +15,8 @@ var (
 type UserAuth struct {
 	bun.BaseModel `bun:"table:user_auths"`
 
-	ID        string    `bun:",pk,type:varchar(20)"`
-	UserID    string    `bun:"type:varchar(20)"`
+	ID        string    `bun:",pk,type:varchar(26)"`
+	UserID    string    `bun:"type:varchar(26)"`
 	User      *User     `bun:"rel:belongs-to,join:user_id=id"`
 	Provider  string    `bun:"type:varchar(255)"`
 	Ref       string    `bun:"type:varchar(255)"`
