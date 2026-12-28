@@ -334,7 +334,7 @@ openapi/
   v1.yaml           OpenAPI v1 specification (source of truth for the API)
 pkg/
   api/              API request/response types and handlers
-  authn/            Authentication (OIDC, local, token)
+  authn/            OIDC resource server (issuer token verification, JIT linking) and the embedded Dex (`authn/dex`)
   authz/            Authorization (OpenFGA checker with an embedded and an external engine, tuple migration)
   health/           Liveness and readiness checks of the metrics listener
   jobs/             Periodic background jobs on the durable queue
@@ -354,7 +354,7 @@ pkg/
   secret/           Secret encryption helpers
   store/            Database access layer (thin wrappers around bun)
   templates/        Server-side HTML templates
-  token/            JWT token issuance and validation
+  token/            Access token (gpt_) format and checksum
   tracing/          OpenTelemetry setup, request tracing and trace context propagation
   upload/           File upload drivers (local filesystem + S3)
   validate/         Input validation helpers (ozzo-validation)
@@ -462,26 +462,17 @@ task fe:generate   # npm run openapi
 Runs `openapi-ts` against `openapi/v1.yaml`, writing output to
 `frontend/client/`. **Do not hand-edit files in `frontend/client/`.**
 
-### Supported OAuth / OIDC providers
+### Authentication providers
 
-> Target (see `SPEC.md`): authentication is delegated to an OIDC issuer. Dex is
-> embedded by default and brings the connectors below (GitHub, GitLab, Gitea,
-> Google, LDAP, SAML, …); `pkg/authn` shrinks to a generic OIDC relying party
-> plus the native `entraid` driver. The per-provider OAuth2 drivers listed here
-> are being removed; do not extend them.
-
-Configured inline (`auth.providers`) or in the optional file of `auth.config` (`config/auth.yml`), merged. Supported provider types:
-
-| Provider | Type |
-|---|---|
-| Microsoft EntraID | OIDC |
-| Google | OAuth2 |
-| GitHub | OAuth2 |
-| Gitea | OAuth2 |
-| GitLab | OAuth2 |
-| Keycloak | OIDC |
-| Authentik | OIDC |
-| Kanidm | OIDC |
+Authentication is delegated to an OIDC issuer. With `auth.mode: embedded` Dex runs in
+the server process (`pkg/authn/dex`) and `auth.providers` entries become Dex connectors
+(`oidc`, `entraid` (microsoft), `github`, `gitlab`, `gitea`, `google`; Keycloak, Authentik
+and Kanidm are `oidc`), `auth.dex.connectors` are passed through. With `auth.mode: external`
+the `oidc` and `entraid` providers are the trusted issuers. `pkg/authn` only verifies tokens
+(Header `X-API-Key` or Bearer carrying an OIDC token or a `gpt_` access token); there is no
+session JWT of its own. The only route under `/auth` is the public `GET /auth/config` for the
+SPA. Scripts get a token headless with
+`export GOPAD_TOKEN=$(gopad-api token create --name terraform)`.
 
 ---
 
@@ -607,7 +598,6 @@ Secret values support two special prefixes:
 Minimal development environment variables (see `Taskfile.yml` watch tasks):
 ```bash
 GOPAD_API_LOG_LEVEL=debug
-GOPAD_API_AUTH_SESSION_SECRET=<32-char random string>
 GOPAD_API_ENCRYPT_PASSPHRASE=<32-char random string>
 ```
 
@@ -882,7 +872,7 @@ that you did not run.
 - Never print, log, commit or paste secrets, tokens or `mise.local.toml`
   contents. Document content is never logged. Do not read files outside the
   repository unless the work requires it.
-- The contract has two security schemes only, `Header` (`X-API-Key`) and `Bearer`, each carrying a session credential or a `gpt_` access token; never add a password (`Basic`) scheme.
+- The contract has two security schemes only, `Header` (`X-API-Key`) and `Bearer`, each carrying a token of the issuer or a `gpt_` access token; never add a password (`Basic`) scheme.
 - Every API operation needs authentication and authorization (`x-authz`, one
   enforcement point, fail closed); a resource outside the caller's scope answers
   404; never trust ids from the client.

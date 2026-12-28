@@ -268,7 +268,7 @@ Embedded Dex is the default identity provider and provides:
   enabled, with a loud warning. They live in Dex, not in Gopad (§5.1);
 - OIDC discovery, JWKS and the standard endpoints, mounted under `{server.root}/dex`
   of the Gopad listener, so the issuer is `{server.host}/dex`. Gopad registers
-  itself as a static client with a generated or configured secret (`auth.dex.client.secret`);
+  itself as the public client `web` (authorization code with PKCE, no secret) (the public client `web`);
 - login-page branding from `auth.dex.theme`.
 
 **How users get into Gopad in embedded mode.** With `auth.dex.local_users` (default `true`) Dex's built-in password connector (`enablePasswordDB`) holds the **credentials and does the authentication** for local users; Gopad manages those entries through Dex's own API **in process** (no gRPC listener) and keeps only the user record (profile, `active`, groups, tuples, tokens). Connector users keep their identity upstream and reach Gopad as claims or SCIM records. The full split, the linking rules and the lifecycle are in the baseline of the configuration reference (**Users and Dex**).
@@ -311,7 +311,8 @@ Two kinds of credential reach the API, and only these two:
    prior OIDC sign-in.
 
 The local login, the Gopad-issued session JWTs and the `redirect` token kind
-that exist today are removed (§19, D6). The unlimited `/profile/token` JWT is already gone, personal access tokens (§5.6) replace it.
+are gone (§19, D6, D20). Personal access tokens (§5.6) replace the unlimited
+`/profile/token` JWT.
 
 ### 5.2 Package `pkg/authn`: kept, narrowed
 
@@ -337,13 +338,13 @@ a documented conversion to Dex connector config.
 
 | Client | Flow |
 |---|---|
-| Web UI | Authorization code with PKCE against the issuer, performed by `pkg/authn` in the backend as a confidential client. The browser keeps only an HTTP-only session cookie that references the OIDC session. See §20. |
+| Web UI | The SPA is the public client `web` and runs the authorization code flow with PKCE against the issuer, scopes `openid profile email groups offline_access`; `GET /auth/config` (public) tells it the issuers, the client id and the scopes. It sends the token it got as bearer token, Gopad holds no session. See §20. |
 | CLI | OIDC device authorization flow, then optionally exchanges the session for an access token (§5.6) so that it does not depend on short-lived OIDC tokens. |
 | SDKs, automation | An access token (§5.6), or OIDC client credentials of an IdP service account. |
 
 The contract declares exactly two security schemes, `Bearer` (`Authorization: Bearer <credential>`) and `Header` (`X-API-Key: <credential>`); both carry the same two kinds of credential. There is no `Basic` scheme: a password cannot be checked by Gopad or an external issuer (D6), so it is never accepted. The API accepts `Authorization: Bearer <credential>`. Gopad tells the two kinds
 apart by prefix (access tokens start with `gpt_`); everything else is treated as
-a JWT and validated through JWKS (cached, refreshed on unknown `kid`), `iss`,
+a JWT of one of the configured issuers and validated through JWKS (cached, refreshed on unknown `kid`), `iss`,
 `aud`, `exp`, `nbf` and an algorithm allow-list, with bounded clock skew.
 
 ### 5.4 Providers
@@ -448,8 +449,8 @@ without an interactive IdP session.
   id (`auth.token_id` on the span), never the token. Audit events and rate
   limiting of failed verifications follow with the rate limiter (§12).
 
-`pkg/token` holds the access token format (`access.go`); the HMAC-signed JWT
-of the session is still there until the local login is removed (D6).
+`pkg/token` holds the access token format (`access.go`). There is no JWT of
+Gopad itself.
 
 ---
 
@@ -757,7 +758,7 @@ Rate limiting is **optional** and **off by default**.
   authentication for anonymous routes and after it for authenticated routes.
 - Algorithm: token bucket per key. Keys: access token id, user id, else client
   IP. Limits are configured per route class with a rate and burst: `auth`
-  (login, callback; strictest, per IP), `read`, `write`, `upload`, `scim`,
+  (token verification failures; strictest, per IP), `read`, `write`, `upload`, `scim`,
   `websocket` (connects). Health probes and metrics are never limited.
 - The client IP is derived from proxy headers only for the addresses in
   `server.trusted_proxies`.
@@ -836,7 +837,7 @@ with the code that applies it:
 |---|---|---|
 | `hot` | `log.level`, `log.pretty`, `log.color` | server command, live |
 | `hot` | `ratelimit.<class>.rate` and `.burst` of `auth`, `read`, `write`, `upload`, `scim`, `websocket`, `i18n.default` | *planned*: no consumer yet, it must read `Watcher.Current` |
-| `restart` | everything else: listeners, connections, drivers, signing and encryption secrets, token and session lifetimes (`auth.session.expire` is read from a captured pointer, so it restarts), a rotated `file://` secret | new process |
+| `restart` | everything else: listeners, connections, drivers, signing and encryption secrets, token lifetimes, a rotated `file://` secret | new process |
 
 The chart's `gopad-api.project.hot` helper lists exactly the `hot` keys (a test
 compares it with `HotKeys`): a change of only those keys does not roll the pods,
@@ -865,7 +866,7 @@ combination names the offending key and stops the process.
 | `tracing` | `endpoint`, `sample_ratio` |
 | `log` | `level` (`info`), `pretty`, `color` |
 | `database` | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options`; MariaDB reads and writes times in `loc=UTC` unless `options` sets `loc`, rows written under another location are not converted |
-| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `session.secret` (signs session and state tokens, generated if empty), `session.expire` (lifetime of a session and its tokens), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`, `client.secret`) |
+| `auth` | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `storage.*`, `static_users`, `local_users` (`true`), `development`, `theme.*`) |
 | `authz` | `mode` (`embedded`; `external`); embedded datastore `driver`, `address`, `port`, `username`, `password`, `name`, `options` (empty: the main database, SQLite gets its own file); external `api`, `store`, `token`, `tls.*` |
 | `queue` | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`); `dlq_max_age` (`720h`, how long a dead letter is kept) |
 | `upload` | `driver` (`file`; `s3`), `path` (`storage/uploads`), `perms`, `endpoint`, `bucket`, `region`, `access`, `secret`, `pathstyle`, `proxy` |
@@ -971,7 +972,6 @@ Minimal run (everything embedded):
 
 ```bash
 GOPAD_API_SERVER_HOST=http://localhost:8080 \
-GOPAD_API_AUTH_SESSION_SECRET=<32 random chars> \
 GOPAD_API_ENCRYPT_PASSPHRASE=<32 random chars> \
 gopad-api server
 ```
@@ -1155,6 +1155,9 @@ Recorded decisions, each reversible until the first stable release.
 | D17 | Routing and authorization derive from `openapi/v1.yaml`: every operation declares `x-authz`, the router is generated from the contract and `pkg/api/v1/authorize.go` is the one enforcement point (2026-12-28). | The hand-written chi tree and its per-route middleware duplicated the contract. |
 | D18 | Jobs that exhaust their deliveries or fail permanently are kept in the `JOBS_DLQ` stream (`queue.dlq_max_age`), listed, retried and discarded by platform admins through the API and the interface (2026-12-28). | A job that is terminated is lost; an operator must be able to see and replay it. |
 | D19 | Access tokens are `gpt_<pat\|sat>_<random><checksum>`, stored as SHA-256 hash, scoped `read` or `write`, expiring (`auth.token.max_lifetime`), and valid only while their owner is active; service accounts are users of `kind=service` managed by platform admins; tokens never manage tokens (2026-12-28). | Machines and CI need non-interactive credentials that follow the owner's rights and that a leak cannot extend. |
+| D20 | The legacy session login is gone: `/auth/login`, `/auth/refresh`, `/auth/redirect`, `/auth/providers`, `/auth/{provider}/request` and `/callback`, `/auth/verify`, `/profile/token`, the per-provider OAuth2 drivers, the session JWT (`pkg/token` keeps only access tokens), password verification (`ByCreds`) and the keys `auth.session.secret`, `auth.session.expire`, `auth.dex.client.secret` and the provider keys `callback` and `verifier`. `pkg/authn` is a generic OIDC resource server: the credential is an access token or a token of the issuer; the only route under `/auth` is the public `GET /auth/config` (2026-12-28). | One credential model for Dex and external issuers, no second login stack to keep safe. |
+| D21 | The SPA is the public client `web` (authorization code, PKCE). Embedded: issuer `{server.host}{server.root}/dex`, verified in process; external: the `oidc` and `entraid` providers are the issuers, the other drivers (`github`, `gitlab`, `gitea`, `google`) need `auth.mode=embedded`, where they are Dex connectors. A user is found by (issuer, sub), then by `auth.link_by`, else provisioned (`auth.provision`). Admin claims only grant, never revoke; an unverified e-mail neither links a user nor matches an admin rule (2026-12-28). | Standard flow for browsers, no secret in the SPA, no account takeover through an unverified address. |
+| D22 | `gopad-api token create` (also `list`, `revoke`) creates access tokens straight in the database for scripts that start headless, and prints only the token on stdout (2026-12-28). | Terraform and Ansible need a credential before anyone has used the web interface. |
 
 ---
 
