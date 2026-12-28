@@ -818,7 +818,12 @@ Compose files in `hack/compose/`:
   (`initial` never overwrites, `enforce` applies on every start). There is no
   default password: never reintroduce one in flags, tests or examples.
 - Never store, log or return a password. It is hashed (bcrypt) in the request
-  that carries it and handed to Dex's storage.
+  that carries it and handed to Dex's storage. The one exception: a new
+  bootstrap admin without `admin.password` gets a password from `pkg/secret`
+  that is written once to stdout (stderr for `token create`) and never through
+  `slog`; an existing admin changes only with `enforce` and a set
+  `admin.password`. Use `pkg/secret` for every generated secret, never a
+  hand-rolled generator.
 - Scripts that start headless get an access token from `gopad-api token create` (`--user`, `--name`, `--scope`, `--expires`; only the token on stdout, logs on stderr), with `token list` and `token revoke <id>`; it uses the same service layer as the API.
 - Local users are managed with `gopad-api user` (list, show, create, update,
   delete, activate, deactivate, password, admin grant/revoke). Keep it on the
