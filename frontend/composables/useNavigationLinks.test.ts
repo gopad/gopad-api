@@ -7,16 +7,20 @@ describe('useNavigationLinks', () => {
 
     expect(links.value.general.map((entry) => entry.name)).toEqual([
       'Dashboard',
-      'Access tokens',
     ])
     expect(links.value.general[0]?.url).toBe('/')
-    expect(links.value.general[1]?.url).toBe('/profile/tokens')
 
     expect(links.value.admin.map((entry) => entry.name)).toEqual([
       'Users',
       'Groups',
       'Service accounts',
       'Dead letters',
+    ])
+    expect(links.value.admin.map((entry) => entry.labelKey)).toEqual([
+      undefined,
+      undefined,
+      'nav.service_accounts',
+      'nav.dead_letters',
     ])
     expect(links.value.admin.map((entry) => entry.url)).toEqual([
       '/admin/users',

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import {
   Table,
   TableBody,
@@ -19,192 +19,308 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import TokenManager from '../../tokens/components/TokenManager.vue'
+import { toast } from '@/components/ui/toast'
+import { ArrowDown, ArrowUp, KeyRound, Plus, Trash2 } from 'lucide-vue-next'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted, ref } from 'vue'
 import type { ServiceAccount } from '../../../client'
+import AccessTokensPanel from '../../profile/components/AccessTokensPanel'
 import { useServiceAccountsStore } from '../store/serviceAccounts'
 
+const { t } = useI18n()
 const store = useServiceAccountsStore()
-const { items, tokens, selected, isLoading, error, secret } = storeToRefs(store)
+const { serviceAccounts, total, limit, offset, sort, order, isLoading, error } =
+  storeToRefs(store)
 
-const creating = ref(false)
+const isCreating = ref(false)
 const username = ref('')
 const fullname = ref('')
 const deleting = ref<ServiceAccount | null>(null)
+const managing = ref<ServiceAccount | null>(null)
 
-async function submit() {
-  const name = username.value.trim()
+const hasPrevious = computed(() => offset.value > 0)
+const hasNext = computed(() => offset.value + limit.value < total.value)
 
-  if (name.length < 3) {
+async function create() {
+  try {
+    await store.create(
+      username.value.trim(),
+      fullname.value.trim() || undefined
+    )
+
+    isCreating.value = false
+    username.value = ''
+    fullname.value = ''
+
+    toast({
+      title: t('common.success'),
+      description: t('service_accounts.create_success'),
+    })
+  } catch (failure) {
+    console.error(failure)
+
+    toast({
+      title: t('common.error'),
+      description: t('service_accounts.create_failed'),
+      variant: 'destructive',
+    })
+  }
+}
+
+async function toggle(account: ServiceAccount) {
+  try {
+    await store.setActive(account, !account.active)
+  } catch (failure) {
+    console.error(failure)
+
+    toast({
+      title: t('common.error'),
+      description: t('service_accounts.toggle_failed'),
+      variant: 'destructive',
+    })
+  }
+}
+
+async function remove() {
+  const account = deleting.value
+
+  if (!account) {
     return
   }
 
-  if (await store.create(name, fullname.value.trim() || undefined)) {
-    username.value = ''
-    fullname.value = ''
-    creating.value = false
-  }
-}
-
-async function confirmDelete() {
-  const account = deleting.value
-
-  deleting.value = null
-
-  if (account) {
+  try {
     await store.remove(account)
+
+    toast({
+      title: t('common.success'),
+      description: t('service_accounts.delete_success'),
+    })
+  } catch (failure) {
+    console.error(failure)
+
+    toast({
+      title: t('common.error'),
+      description: t('service_accounts.delete_failed'),
+      variant: 'destructive',
+    })
+  } finally {
+    deleting.value = null
   }
 }
 
-onMounted(() => store.load())
+onMounted(() => {
+  void store.load()
+})
 </script>
 
 <template>
   <div class="w-full">
     <div class="flex items-center justify-between py-4">
       <div>
-        <h1 class="text-2xl font-bold">Service accounts</h1>
+        <h1 class="text-lg font-semibold">
+          {{ t('service_accounts.title') }}
+        </h1>
         <p class="text-sm text-muted-foreground">
-          Accounts for CI and scripts. They cannot sign in, they act through
-          access tokens only.
+          {{ t('service_accounts.description') }}
         </p>
       </div>
-      <Button data-test="new" @click="creating = true">New account</Button>
+      <Button size="sm" @click="isCreating = true">
+        <Plus class="mr-1 h-4 w-4" /> {{ t('service_accounts.new') }}
+      </Button>
     </div>
 
-    <p
-      v-if="error && !selected"
+    <div
+      v-if="error"
       role="alert"
-      class="mb-4 text-sm text-destructive"
+      class="mb-4 rounded-md border border-destructive p-3 text-sm text-destructive"
     >
-      {{ error }}
-    </p>
+      {{ t('service_accounts.load_failed') }}
+    </div>
 
     <div class="rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Full name</TableHead>
-            <TableHead>Active</TableHead>
-            <TableHead class="text-end">Actions</TableHead>
+            <TableHead
+              :aria-sort="
+                sort === 'username'
+                  ? order === 'asc'
+                    ? 'ascending'
+                    : 'descending'
+                  : 'none'
+              "
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                class="-ml-3"
+                :aria-label="t('service_accounts.sort_label')"
+                @click="store.sortBy('username')"
+              >
+                {{ t('service_accounts.username') }}
+                <template v-if="sort === 'username'">
+                  <ArrowUp v-if="order === 'asc'" class="ml-1 h-4 w-4" />
+                  <ArrowDown v-else class="ml-1 h-4 w-4" />
+                </template>
+              </Button>
+            </TableHead>
+            <TableHead>{{ t('service_accounts.name') }}</TableHead>
+            <TableHead>{{ t('service_accounts.state') }}</TableHead>
+            <TableHead class="text-end">{{ t('common.actions') }}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-if="isLoading && items.length === 0">
-            <TableCell colspan="4" class="h-24 text-center" data-test="loading">
-              Loading
-            </TableCell>
-          </TableRow>
-          <TableRow v-else-if="items.length === 0">
-            <TableCell colspan="4" class="h-24 text-center" data-test="empty">
-              No service accounts
-            </TableCell>
-          </TableRow>
-          <TableRow
-            v-for="account in items"
-            v-else
-            :key="account.id"
-            data-test="row"
-          >
-            <TableCell>{{ account.username }}</TableCell>
-            <TableCell>{{ account.fullname }}</TableCell>
-            <TableCell>{{ account.active ? 'Yes' : 'No' }}</TableCell>
-            <TableCell class="space-x-2 text-end">
-              <Button
-                size="sm"
-                variant="outline"
-                data-test="tokens"
-                @click="store.select(account)"
-              >
-                Tokens
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                data-test="toggle"
-                @click="store.setActive(account, !account.active)"
-              >
-                {{ account.active ? 'Deactivate' : 'Activate' }}
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                data-test="delete"
-                @click="deleting = account"
-              >
-                Delete
-              </Button>
+          <template v-if="serviceAccounts.length">
+            <TableRow v-for="account in serviceAccounts" :key="account.id">
+              <TableCell>{{ account.username }}</TableCell>
+              <TableCell>{{ account.fullname || '—' }}</TableCell>
+              <TableCell>{{
+                account.active
+                  ? t('service_accounts.active')
+                  : t('service_accounts.disabled')
+              }}</TableCell>
+              <TableCell>
+                <div class="flex items-center justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="t('service_accounts.manage_label')"
+                    @click="managing = account"
+                  >
+                    <KeyRound class="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :aria-label="
+                      account.active
+                        ? t('service_accounts.disable')
+                        : t('service_accounts.enable')
+                    "
+                    @click="toggle(account)"
+                  >
+                    {{
+                      account.active
+                        ? t('service_accounts.disable')
+                        : t('service_accounts.enable')
+                    }}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="t('service_accounts.delete_label')"
+                    @click="deleting = account"
+                  >
+                    <Trash2 class="h-4 w-4" />
+                  </Button>
+                </div>
+              </TableCell>
+            </TableRow>
+          </template>
+          <TableRow v-else>
+            <TableCell :colspan="4" class="h-24 text-center">
+              {{
+                isLoading ? t('common.loading') : t('service_accounts.empty')
+              }}
             </TableCell>
           </TableRow>
         </TableBody>
       </Table>
     </div>
 
-    <section v-if="selected" class="mt-8" data-test="token-section">
-      <h2 class="text-xl font-bold">Tokens of {{ selected.username }}</h2>
-      <TokenManager
-        :tokens="tokens"
-        :is-loading="false"
-        :error="error"
-        :secret="secret"
-        @create="store.createToken($event)"
-        @revoke="store.revokeToken($event)"
-        @dismiss="store.dismissSecret()"
-      />
-    </section>
+    <div class="flex items-center justify-between gap-4 py-4">
+      <div class="text-sm text-muted-foreground">
+        {{ t('service_accounts.total', { count: total }) }}
+      </div>
+      <div class="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="!hasPrevious"
+          @click="store.setOffset(offset - limit)"
+        >
+          {{ t('common.previous') }}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          :disabled="!hasNext"
+          @click="store.setOffset(offset + limit)"
+        >
+          {{ t('common.next') }}
+        </Button>
+      </div>
+    </div>
 
-    <Dialog
-      :open="creating"
-      @update:open="(open: boolean) => !open && (creating = false)"
-    >
-      <DialogContent>
+    <Dialog v-model:open="isCreating">
+      <DialogContent class="max-w-sm">
         <DialogHeader>
-          <DialogTitle>New service account</DialogTitle>
+          <DialogTitle>{{ t('service_accounts.new') }}</DialogTitle>
           <DialogDescription>
-            It gets no rights of its own besides the ones granted to it.
+            {{ t('service_accounts.new_description') }}
           </DialogDescription>
         </DialogHeader>
-        <form class="grid gap-4" @submit.prevent="submit">
-          <label class="grid gap-1 text-sm">
-            Name
-            <Input v-model="username" data-test="username" required />
-          </label>
-          <label class="grid gap-1 text-sm">
-            Full name (optional)
-            <Input v-model="fullname" data-test="fullname" />
-          </label>
+        <form class="grid gap-4" @submit.prevent="create">
+          <div class="grid gap-2">
+            <Label for="sa-username">{{
+              t('service_accounts.username')
+            }}</Label>
+            <Input id="sa-username" v-model="username" required minlength="3" />
+          </div>
+          <div class="grid gap-2">
+            <Label for="sa-fullname">{{ t('service_accounts.name') }}</Label>
+            <Input id="sa-fullname" v-model="fullname" />
+          </div>
           <DialogFooter>
-            <Button type="button" variant="outline" @click="creating = false">
-              Cancel
-            </Button>
-            <Button type="submit" data-test="create">Create</Button>
+            <Button
+              type="button"
+              variant="secondary"
+              @click="isCreating = false"
+              >{{ t('access_tokens.cancel') }}</Button
+            >
+            <Button type="submit">{{ t('service_accounts.create') }}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
 
     <Dialog
-      :open="deleting !== null"
-      @update:open="(open: boolean) => !open && (deleting = null)"
+      :open="!!deleting"
+      @update:open="(open) => !open && (deleting = null)"
     >
-      <DialogContent>
+      <DialogContent class="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Delete this service account?</DialogTitle>
+          <DialogTitle>{{ t('service_accounts.delete_title') }}</DialogTitle>
           <DialogDescription>
-            <strong>{{ deleting?.username }}</strong> and all its tokens are
-            removed, whatever uses them stops working.
+            <i18n-t keypath="service_accounts.delete_text" tag="span">
+              <template #username>
+                <strong>{{ deleting?.username }}</strong>
+              </template>
+            </i18n-t>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" @click="deleting = null">Keep it</Button>
-          <Button
-            variant="destructive"
-            data-test="confirm"
-            @click="confirmDelete"
-          >
-            Delete
-          </Button>
+          <Button variant="secondary" @click="deleting = null">{{
+            t('access_tokens.cancel')
+          }}</Button>
+          <Button variant="destructive" @click="remove">{{
+            t('service_accounts.delete')
+          }}</Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog
+      :open="!!managing"
+      @update:open="(open) => !open && (managing = null)"
+    >
+      <DialogContent class="max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{{
+            t('service_accounts.tokens_of', { username: managing?.username })
+          }}</DialogTitle>
+        </DialogHeader>
+        <AccessTokensPanel v-if="managing" :service-account-id="managing.id" />
       </DialogContent>
     </Dialog>
   </div>

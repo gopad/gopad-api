@@ -1,30 +1,22 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
 import {
   discardDeadLetter,
   listDeadLetters,
   retryDeadLetter,
   type DeadLetter,
 } from '../../../client'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
-export type DeadLetterSort =
-  'sequence' | 'queue' | 'attempts' | 'failed_at' | 'size' | 'error'
+export type DeadLetterOrder = 'asc' | 'desc'
 
-export const useDeadLettersStore = defineStore('deadLetters', () => {
-  const items = ref<DeadLetter[]>([])
+export const useDeadLettersStore = defineStore('dead-letters', () => {
+  const deadLetters = ref<DeadLetter[]>([])
   const total = ref(0)
   const limit = ref(25)
   const offset = ref(0)
-  const sort = ref<DeadLetterSort>('failed_at')
-  const order = ref<'asc' | 'desc'>('desc')
+  const order = ref<DeadLetterOrder>('desc')
   const isLoading = ref(false)
-  const error = ref<string | null>(null)
-  const busy = ref<number | null>(null)
-
-  const page = computed(() => Math.floor(offset.value / limit.value) + 1)
-  const pages = computed(() =>
-    Math.max(1, Math.ceil(total.value / limit.value))
-  )
+  const error = ref<unknown>(null)
 
   async function load() {
     isLoading.value = true
@@ -33,102 +25,79 @@ export const useDeadLettersStore = defineStore('deadLetters', () => {
     try {
       const { data, error: failure } = await listDeadLetters({
         query: {
-          sort: sort.value,
           order: order.value,
           limit: limit.value,
           offset: offset.value,
         },
       })
 
-      if (failure || !data) {
-        error.value = failure?.message ?? 'Failed to load the dead letters'
+      if (failure) {
+        deadLetters.value = []
+        total.value = 0
+        error.value = failure
+
         return
       }
 
-      items.value = data.dead_letters
+      deadLetters.value = data.dead_letters
       total.value = data.total
-
-      // The last page can vanish after a retry or a discard.
-      if (items.value.length === 0 && offset.value > 0) {
-        offset.value = Math.max(0, (pages.value - 1) * limit.value)
-        await load()
-      }
-    } catch (e) {
-      error.value =
-        e instanceof Error ? e.message : 'Failed to load the dead letters'
+    } catch (failure) {
+      deadLetters.value = []
+      total.value = 0
+      error.value = failure
     } finally {
       isLoading.value = false
     }
   }
 
-  async function setSort(column: DeadLetterSort) {
-    if (sort.value === column) {
-      order.value = order.value === 'asc' ? 'desc' : 'asc'
-    } else {
-      sort.value = column
-      order.value = 'asc'
-    }
-
+  async function setOrder(next: DeadLetterOrder) {
+    order.value = next
     offset.value = 0
+
     await load()
   }
 
-  async function setPage(next: number) {
-    const bounded = Math.min(Math.max(1, next), pages.value)
+  async function setOffset(next: number) {
+    offset.value = Math.max(0, next)
 
-    offset.value = (bounded - 1) * limit.value
     await load()
   }
 
-  async function act(
-    sequence: number,
-    call: typeof retryDeadLetter | typeof discardDeadLetter
-  ): Promise<boolean> {
-    busy.value = sequence
-    error.value = null
+  async function retry(sequence: number) {
+    const { error: failure } = await retryDeadLetter({
+      path: { sequence },
+    })
 
-    try {
-      const { error: failure } = await call({ path: { sequence } })
-
-      if (failure) {
-        error.value = failure.message ?? 'The action failed'
-        return false
-      }
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : 'The action failed'
-      return false
-    } finally {
-      busy.value = null
+    if (failure) {
+      throw failure
     }
 
     await load()
-
-    return true
   }
 
-  function retry(sequence: number) {
-    return act(sequence, retryDeadLetter)
-  }
+  async function discard(sequence: number) {
+    const { error: failure } = await discardDeadLetter({
+      path: { sequence },
+    })
 
-  function discard(sequence: number) {
-    return act(sequence, discardDeadLetter)
+    if (failure) {
+      throw failure
+    }
+
+    await load()
   }
 
   return {
-    items,
+    deadLetters,
     total,
     limit,
     offset,
-    sort,
     order,
     isLoading,
     error,
-    busy,
-    page,
-    pages,
     load,
-    setSort,
-    setPage,
+    setOrder,
+    setOffset,
     retry,
     discard,
   }

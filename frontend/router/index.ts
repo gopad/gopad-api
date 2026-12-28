@@ -24,9 +24,9 @@ const routes = [
   },
 
   {
-    name: 'access-tokens',
-    path: '/profile/tokens',
-    component: () => import('../feature/tokens/views/AccessTokens.vue'),
+    name: 'profile',
+    path: '/profile',
+    component: () => import('../feature/profile/views/Profile.vue'),
     meta: { auth: true },
   },
 

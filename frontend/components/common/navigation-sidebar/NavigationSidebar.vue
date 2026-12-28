@@ -23,9 +23,12 @@ import { BadgeCheck, ChevronsUpDown, LogOut } from 'lucide-vue-next'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAuthStore } from '@/feature/auth/store/auth'
 import { storeToRefs } from 'pinia'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useNavigationLinks } from '@/composables/useNavigationLinks'
 
+const router = useRouter()
+const { t } = useI18n()
 const authStore = useAuthStore()
 const { user } = storeToRefs(authStore)
 
@@ -48,7 +51,7 @@ const { links } = useNavigationLinks()
             <SidebarMenuButton as-child>
               <RouterLink :to="item.url">
                 <component :is="item.icon" />
-                <span>{{ item.name }}</span>
+                <span>{{ item.labelKey ? t(item.labelKey) : item.name }}</span>
               </RouterLink>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -61,7 +64,7 @@ const { links } = useNavigationLinks()
             <SidebarMenuButton as-child>
               <RouterLink :to="item.url">
                 <component :is="item.icon" />
-                <span>{{ item.name }}</span>
+                <span>{{ item.labelKey ? t(item.labelKey) : item.name }}</span>
               </RouterLink>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -116,7 +119,7 @@ const { links } = useNavigationLinks()
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
-                <DropdownMenuItem>
+                <DropdownMenuItem @select="router.push('/profile')">
                   <BadgeCheck />
                   Account
                 </DropdownMenuItem>
@@ -124,7 +127,7 @@ const { links } = useNavigationLinks()
               <DropdownMenuSeparator />
               <DropdownMenuItem @select="authStore.signOutUser">
                 <LogOut />
-                Signout
+                Log out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

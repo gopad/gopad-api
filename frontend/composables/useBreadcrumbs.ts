@@ -5,10 +5,11 @@ export function useBreadcrumbs() {
   const route = useRoute()
 
   const breadcrumbs = computed(() => {
-    const res = []
+    const res: { name: string; url: string }[] = []
 
     res.push({
-      name: route.name,
+      name: String(route.name ?? ''),
+      url: route.path,
     })
 
     return res

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('vue-router', () => ({
   useRoute: () => ({
     name: 'users',
+    path: '/admin/users',
   }),
 }))
 
@@ -15,6 +16,7 @@ describe('useBreadcrumbs', () => {
     expect(breadcrumbs.value).toEqual([
       {
         name: 'users',
+        url: '/admin/users',
       },
     ])
   })

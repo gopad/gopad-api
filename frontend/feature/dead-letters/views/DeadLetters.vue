@@ -1,15 +1,6 @@
 <script setup lang="ts">
-import { storeToRefs } from 'pinia'
-import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   Table,
   TableBody,
@@ -18,200 +9,168 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { useDeadLettersStore, type DeadLetterSort } from '../store/deadLetters'
+import { toast } from '@/components/ui/toast'
+import { ArrowDown, ArrowUp, RotateCw } from 'lucide-vue-next'
+import { storeToRefs } from 'pinia'
+import { computed, onMounted } from 'vue'
+import type { DeadLetter } from '../../../client'
+import DialogDiscardDeadLetter from '../components/DialogDiscardDeadLetter'
+import { useDeadLettersStore } from '../store/deadLetters'
 
+const { t, locale } = useI18n()
 const store = useDeadLettersStore()
-const { items, total, sort, order, isLoading, error, busy, page, pages } =
+const { deadLetters, total, limit, offset, order, isLoading, error } =
   storeToRefs(store)
 
-const columns: { key: DeadLetterSort; label: string }[] = [
-  { key: 'queue', label: 'Queue' },
-  { key: 'error', label: 'Error' },
-  { key: 'attempts', label: 'Attempts' },
-  { key: 'failed_at', label: 'Failed at' },
-  { key: 'size', label: 'Size' },
-]
-
-const discarding = ref<number | null>(null)
-
-function indicator(key: DeadLetterSort) {
-  if (sort.value !== key) {
-    return ''
-  }
-
-  return order.value === 'asc' ? ' \u25B2' : ' \u25BC'
-}
-
-function ariaSort(key: DeadLetterSort) {
-  if (sort.value !== key) {
-    return 'none'
-  }
-
-  return order.value === 'asc' ? 'ascending' : 'descending'
-}
+const hasPrevious = computed(() => offset.value > 0)
+const hasNext = computed(() => offset.value + limit.value < total.value)
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(locale.value, {
     dateStyle: 'medium',
-    timeStyle: 'short',
+    timeStyle: 'medium',
   }).format(new Date(value))
 }
 
-async function confirmDiscard() {
-  if (discarding.value === null) {
-    return
+async function retry(deadLetter: DeadLetter) {
+  try {
+    await store.retry(deadLetter.sequence)
+
+    toast({
+      title: t('common.success'),
+      description: t('dead_letters.retry_success'),
+    })
+  } catch (failure) {
+    console.error(failure)
+
+    toast({
+      title: t('common.error'),
+      description: t('dead_letters.retry_failed'),
+      variant: 'destructive',
+    })
   }
-
-  const sequence = discarding.value
-
-  discarding.value = null
-  await store.discard(sequence)
 }
 
-onMounted(() => store.load())
+function toggleOrder() {
+  void store.setOrder(order.value === 'desc' ? 'asc' : 'desc')
+}
+
+onMounted(() => {
+  void store.load()
+})
 </script>
 
 <template>
   <div class="w-full">
     <div class="flex items-center justify-between py-4">
       <div>
-        <h1 class="text-2xl font-bold">Dead letters</h1>
+        <h1 class="text-lg font-semibold">{{ t('dead_letters.title') }}</h1>
         <p class="text-sm text-muted-foreground">
-          Jobs that gave up. Retry one after the cause is fixed, or cancel it to
-          discard it.
+          {{ t('dead_letters.description') }}
         </p>
       </div>
-      <Button variant="outline" :disabled="isLoading" @click="store.load()">
-        Refresh
-      </Button>
+      <Button variant="outline" size="sm" @click="store.load()">{{
+        t('common.refresh')
+      }}</Button>
     </div>
 
-    <p v-if="error" role="alert" class="mb-4 text-sm text-destructive">
-      {{ error }}
-    </p>
+    <div
+      v-if="error"
+      role="alert"
+      class="mb-4 rounded-md border border-destructive p-3 text-sm text-destructive"
+    >
+      {{ t('dead_letters.load_failed') }}
+    </div>
 
     <div class="rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>{{ t('dead_letters.queue') }}</TableHead>
+            <TableHead>{{ t('dead_letters.error') }}</TableHead>
+            <TableHead>{{ t('dead_letters.attempts') }}</TableHead>
             <TableHead
-              v-for="column in columns"
-              :key="column.key"
-              :aria-sort="ariaSort(column.key)"
+              :aria-sort="order === 'desc' ? 'descending' : 'ascending'"
             >
-              <button
-                type="button"
-                class="font-medium"
-                @click="store.setSort(column.key)"
+              <Button
+                variant="ghost"
+                size="sm"
+                class="-ml-3"
+                :aria-label="t('dead_letters.sort_label')"
+                @click="toggleOrder"
               >
-                {{ column.label }}{{ indicator(column.key) }}
-              </button>
+                {{ t('dead_letters.failed_at') }}
+                <ArrowDown v-if="order === 'desc'" class="ml-1 h-4 w-4" />
+                <ArrowUp v-else class="ml-1 h-4 w-4" />
+              </Button>
             </TableHead>
-            <TableHead class="text-end">Actions</TableHead>
+            <TableHead>{{ t('dead_letters.trace') }}</TableHead>
+            <TableHead class="text-end">{{ t('common.actions') }}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-if="isLoading && items.length === 0">
-            <TableCell
-              :colspan="columns.length + 1"
-              class="h-24 text-center"
-              data-test="loading"
+          <template v-if="deadLetters.length">
+            <TableRow
+              v-for="deadLetter in deadLetters"
+              :key="deadLetter.sequence"
             >
-              Loading
-            </TableCell>
-          </TableRow>
-          <TableRow v-else-if="items.length === 0">
-            <TableCell
-              :colspan="columns.length + 1"
-              class="h-24 text-center"
-              data-test="empty"
-            >
-              No dead letters
-            </TableCell>
-          </TableRow>
-          <TableRow
-            v-for="letter in items"
-            v-else
-            :key="letter.sequence"
-            data-test="row"
-          >
-            <TableCell>{{ letter.queue }}</TableCell>
-            <TableCell class="max-w-md truncate" :title="letter.error">
-              {{ letter.error }}
-            </TableCell>
-            <TableCell>{{ letter.attempts }}</TableCell>
-            <TableCell>{{ formatDate(letter.failed_at) }}</TableCell>
-            <TableCell>{{ letter.size }} B</TableCell>
-            <TableCell class="space-x-2 text-end">
-              <Button
-                size="sm"
-                variant="outline"
-                data-test="retry"
-                :disabled="busy === letter.sequence"
-                @click="store.retry(letter.sequence)"
-              >
-                Retry
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                data-test="cancel"
-                :disabled="busy === letter.sequence"
-                @click="discarding = letter.sequence"
-              >
-                Cancel
-              </Button>
+              <TableCell>{{ deadLetter.queue }}</TableCell>
+              <TableCell class="max-w-md truncate" :title="deadLetter.error">
+                {{ deadLetter.error }}
+              </TableCell>
+              <TableCell>{{ deadLetter.attempts }}</TableCell>
+              <TableCell>{{ formatDate(deadLetter.failed_at) }}</TableCell>
+              <TableCell class="font-mono text-xs">
+                {{ deadLetter.trace_id || '—' }}
+              </TableCell>
+              <TableCell>
+                <div class="flex items-center justify-end gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="t('dead_letters.retry_label')"
+                    @click="retry(deadLetter)"
+                  >
+                    <RotateCw class="h-4 w-4" />
+                  </Button>
+                  <DialogDiscardDeadLetter :dead-letter="deadLetter" />
+                </div>
+              </TableCell>
+            </TableRow>
+          </template>
+
+          <TableRow v-else>
+            <TableCell :colspan="6" class="h-24 text-center">
+              {{ isLoading ? t('common.loading') : t('dead_letters.empty') }}
             </TableCell>
           </TableRow>
         </TableBody>
       </Table>
     </div>
 
-    <div class="flex items-center justify-between py-4 text-sm">
-      <span>{{ total }} in total</span>
+    <div class="flex items-center justify-between gap-4 py-4">
+      <div class="text-sm text-muted-foreground">
+        {{ t('dead_letters.total', { count: total }) }}
+      </div>
+
       <div class="flex items-center gap-2">
         <Button
-          size="sm"
           variant="outline"
-          :disabled="page <= 1 || isLoading"
-          @click="store.setPage(page - 1)"
+          size="sm"
+          :disabled="!hasPrevious"
+          @click="store.setOffset(offset - limit)"
         >
-          Previous
+          {{ t('common.previous') }}
         </Button>
-        <span>Page {{ page }} of {{ pages }}</span>
         <Button
-          size="sm"
           variant="outline"
-          :disabled="page >= pages || isLoading"
-          @click="store.setPage(page + 1)"
+          size="sm"
+          :disabled="!hasNext"
+          @click="store.setOffset(offset + limit)"
         >
-          Next
+          {{ t('common.next') }}
         </Button>
       </div>
     </div>
-
-    <Dialog
-      :open="discarding !== null"
-      @update:open="(open: boolean) => !open && (discarding = null)"
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Cancel this job?</DialogTitle>
-          <DialogDescription>
-            The job is removed from the dead letters and is not run again.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" @click="discarding = null">Keep it</Button>
-          <Button
-            variant="destructive"
-            data-test="confirm"
-            @click="confirmDiscard"
-          >
-            Cancel job
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   </div>
 </template>
