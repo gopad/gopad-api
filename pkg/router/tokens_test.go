@@ -167,8 +167,8 @@ func TestAccessTokensCannotManageTokens(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, rec.Code, "%s %s: %s", call.method, call.path, rec.Body.String())
 	}
 
-	// It still reads like its owner, an admin.
-	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/service-accounts", "", auth).Code)
+	// It still reads like its owner, an admin, here a platform operation that is no session one.
+	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/users", "", auth).Code)
 
 	// And it still works, it was not revoked by the attempt.
 	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/profile/self", "", auth).Code)
@@ -191,13 +191,13 @@ func TestTokenNeverExceedsItsOwner(t *testing.T) {
 	auth := bearer(created.Secret)
 
 	// A person's token reaches no platform operation, the same as the person.
-	for _, path := range []string{"/service-accounts", "/admin/dead-letters", "/groups/any"} {
+	for _, path := range []string{"/admin/dead-letters", "/groups/any"} {
 		require.Equal(t, http.StatusForbidden, s.do(http.MethodGet, path, "", auth).Code, path)
 	}
 
 	// An owner that lost the admin flag loses it for the token at once.
 	adminToken := s.createToken(s.admin, `{"name":"boss"}`)
-	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/service-accounts", "", bearer(adminToken.Secret)).Code)
+	require.Equal(t, http.StatusOK, s.do(http.MethodGet, "/users", "", bearer(adminToken.Secret)).Code)
 
 	s.admin.Admin = false
 	s.admin.Password = ""

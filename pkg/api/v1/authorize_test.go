@@ -367,3 +367,26 @@ func placeholders(object string) []string {
 		object = object[start+end+1:]
 	}
 }
+
+func TestSessionOperations(t *testing.T) {
+	spec, err := GetSpec()
+	require.NoError(t, err)
+
+	rules, err := AuthzRules(spec)
+	require.NoError(t, err)
+
+	got := make([]string, 0)
+
+	for _, rule := range rules {
+		if rule.Session {
+			got = append(got, rule.Operation)
+		}
+	}
+
+	require.ElementsMatch(t, []string{
+		"RefreshAuth",
+		"ListProfileTokens", "CreateProfileToken", "DeleteProfileToken",
+		"ListServiceAccounts", "CreateServiceAccount", "ShowServiceAccount", "UpdateServiceAccount", "DeleteServiceAccount",
+		"ListServiceAccountTokens", "CreateServiceAccountToken", "DeleteServiceAccountToken",
+	}, got)
+}
