@@ -418,7 +418,7 @@ without an interactive IdP session.
   account), the random part is 32 characters and the checksum (CRC-32 in base
   62, 6 characters) lets the server refuse a mistyped token before any lookup.
   Only the **SHA-256 hash** and a short non-secret display prefix (for example
-  `gpt_pat_AbCd`) are stored in `access_tokens`; the secret is shown once at
+  `gpt_pat_AbCd`) are stored in `user_tokens`; the secret is shown once at
   creation and is never part of a list, a log line, a trace attribute, a metric
   label or an error. The hash is compared in constant time.
 - **Kinds:** personal tokens act as their owner and are created by that user at
