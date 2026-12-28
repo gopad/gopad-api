@@ -435,6 +435,15 @@ without an interactive IdP session.
 - **Management:** only with a session of a signed in person: a request that was
   authenticated by an access token cannot create, revoke or otherwise change
   tokens or service accounts (`403`, `x-authz` `session: true`). Revocation is immediate.
+- **Headless bootstrap:** `gopad-api token create` writes a token straight to
+  the database, so scripts (Terraform, Ansible) can start without the web
+  interface and without a service account. It works while the server runs, uses
+  the same service layer as the API and prints only the token to stdout (logs go
+  to stderr, the token is never logged). `--user` defaults to `admin.username`,
+  `--name`, `--scope read|write` (default `write`) and `--expires` (capped by
+  `auth.token.max_lifetime`, which is also the default). `token list` shows the
+  tokens of a user without secrets, `token revoke <id>` ends one at once.
+  Example: `export GOPAD_TOKEN=$(gopad-api token create --name ci --scope write)`.
 - **Hygiene:** the log, trace and metric key of a token request is the token
   id (`auth.token_id` on the span), never the token. Audit events and rate
   limiting of failed verifications follow with the rate limiter (§12).

@@ -813,6 +813,7 @@ Compose files in `hack/compose/`:
   default password: never reintroduce one in flags, tests or examples.
 - Never store, log or return a password. It is hashed (bcrypt) in the request
   that carries it and handed to Dex's storage.
+- Scripts that start headless get an access token from `gopad-api token create` (`--user`, `--name`, `--scope`, `--expires`; only the token on stdout, logs on stderr), with `token list` and `token revoke <id>`; it uses the same service layer as the API.
 - Local users are managed with `gopad-api user` (list, show, create, update,
   delete, activate, deactivate, password, admin grant/revoke). Keep it on the
   same service layer as the API, and give new behaviour a test for both.
