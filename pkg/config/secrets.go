@@ -24,7 +24,7 @@ func ResolveSecrets(c *Config) (map[string]string, error) {
 
 		raw := val.String()
 
-		resolved, err := Value(raw)
+		resolved, err := value(raw)
 
 		if err != nil {
 			errs = append(errs, fmt.Sprintf("%s: %v", key, err))
