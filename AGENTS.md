@@ -331,7 +331,7 @@ hack/
   daemons.env       Development settings for the mise daemons (GOPAD_API_DAEMONS=1)
   jsonschema/       Generates the JSON schema of the configuration (`mise run schema:config`)
   chart/            schema.py generates chart/values.schema.json (`mise run schema:values`), hooks.py checks that hook jobs only use what exists at pre-install
-mise-tasks/         Tasks of mise: bucket/create (daemon), schema/{config,values,check}, chart/{lint,valid}
+mise-tasks/         Tasks of mise: bucket/create (daemon), schema/{config,values,check}, chart/{lint,valid,docs}
 openapi/
   v1.yaml           OpenAPI v1 specification (source of truth for the API)
 pkg/
@@ -411,8 +411,9 @@ task be:build          # builds the Go binary into bin/
 
 # Code generation (run after changing openapi/v1.yaml or adding //go:generate)
 task generate          # runs be:generate, fe:generate and schema
-task schema            # JSON schemas of config/ and chart/values (mise run schema)
-task schema:check      # fails when a generated schema is stale or an example does not validate
+task schema            # JSON schemas of config/ and chart/values, chart/README.md (mise run schema)
+task schema:check      # fails when a generated file is stale or an example does not validate
+task chart:docs        # chart/README.md from chart/README.md.gotmpl and values.yaml (helm-docs)
 task chart:lint        # helm lint and template for every chart/ci/*-values.yaml
 task chart:valid       # kubeconform, hook check, and the values that must be refused
 
@@ -565,7 +566,7 @@ flag set that is not configuration (`config.CertDefaults`).
 
 **The chart** renders `values.config` (the keys of `config/config.yml`) into a
 ConfigMap mounted as a directory at `/etc/gopad` (never with `subPath`), see
-`chart/README.md`. No pod of the chart gets configuration in environment
+`SPEC.md` (Helm chart). No pod of the chart gets configuration in environment
 variables (the migrate hook job is the one documented exception, it runs before
 the ConfigMap exists). Secrets are never part of the file: they live under
 `values.secrets`, each Secret is mounted at `/etc/secrets/<name>/` and the file
@@ -607,10 +608,11 @@ and `config/config.json` (same content), `chart/values.yaml` with its
 `# -- (type) description` comment and the templates that render it
 (`_config.tpl`, with the project secret groups and hot keys in `_project.tpl`),
 `mise.toml` when the development loop needs it, the table below and the baseline
-of `SPEC.md`. Then run `mise run schema` to regenerate `config/*.schema.json`
-and `chart/values.schema.json` (`mise run schema:check` fails when either is
-stale or an example does not match its schema). Keys of features that do not
-exist yet are accepted and validated and change no behaviour.
+of `SPEC.md`. Then run `mise run schema` to regenerate `config/*.schema.json`,
+`chart/values.schema.json` and `chart/README.md` (`mise run schema:check` fails
+when one of them is stale or an example does not match its schema). Keys of
+features that do not exist yet are accepted and validated and change no
+behaviour.
 
 Key config sections (`pkg/config/config.go`; the target vocabulary is the
 baseline in `SPEC.md`, parts of it are still being implemented):
@@ -919,7 +921,9 @@ that you did not run.
 
 - Never edit an already-applied migration; add a later-timestamped one.
   Migrations must work on SQLite, PostgreSQL and MariaDB/MySQL.
-- Never hand-edit generated code (see Key Patterns).
+- Never hand-edit generated code (see Key Patterns) or generated files:
+  `chart/README.md` comes from helm-docs, edit `chart/README.md.gotmpl` and the
+  comments of `chart/values.yaml` instead and run `mise run chart:docs`.
 - Do not delete or weaken a test to make it pass. If a test is wrong, say why in
   the issue and fix it deliberately.
 - Do not use `--no-verify`, `//nolint` without a reason comment, `any` or

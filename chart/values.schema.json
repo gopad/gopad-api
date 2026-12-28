@@ -400,7 +400,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Run the database migrations as a Helm hook (pre-install, pre-upgrade) before the pods start. The hook is configured by environment variables from the values of config.database, because the ConfigMap and the Secrets of the release do not exist yet on the first install, see the chart README."
+          "description": "Run the database migrations as a Helm hook (pre-install, pre-upgrade) before the pods start. The hook is configured by environment variables from the values of config.database, because the ConfigMap and the Secrets of the release do not exist yet on the first install, see SPEC.md (Helm chart)."
         },
         "annotations": {
           "type": "object",

@@ -227,7 +227,7 @@ migrate:
   # -- (bool) Run the database migrations as a Helm hook (pre-install, pre-upgrade)
   # before the pods start. The hook is configured by environment variables from
   # the values of config.database, because the ConfigMap and the Secrets of the
-  # release do not exist yet on the first install, see the chart README.
+  # release do not exist yet on the first install, see SPEC.md (Helm chart).
   enabled: true
 
   # -- (object) Additional annotations for the migrate hook job
@@ -268,8 +268,10 @@ migrate:
       type: RuntimeDefault
 
 # The configuration of the server, rendered into a ConfigMap that is mounted as
-# a directory at /etc/gopad (see chart/README.md). The keys are the keys of
-# config/config.yml; a key that is not set keeps the default of the binary.
+# a directory at /etc/gopad (see SPEC.md, Helm chart). The keys are the keys of
+# config/config.yml; a key that is not set keeps the default of the binary. The
+# chart computes server.addr, server.replicas, metrics.addr, log.pretty,
+# log.color and auth.config itself, they are not set here.
 # Only real configuration keys belong here. Secrets are never part of it: the
 # file holds file:///etc/secrets/<name>/<key> references and the values live
 # under `secrets` below.

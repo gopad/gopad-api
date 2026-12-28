@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Generate the schemas, the values schema of the chart and the example configuration files"
+#MISE description="Generate the schemas, the values schema and the readme of the chart and the example configuration files"
 set -euo pipefail
 
 mise run schema:config
 mise run schema:values
+mise run chart:docs
 mise run schema:example
