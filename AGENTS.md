@@ -484,6 +484,9 @@ SPA. Scripts get a token headless with
   (e.g., `20250116073247_create_templates.go`).
 - To add a migration: create a new `YYYYMMDDHHMMSS_description.go` file in
   `pkg/migrations/` and register it in `migrations.go`.
+  A migration creates a table in its final shape; never add an `ALTER`
+  migration for a column that exists only on an unreleased branch. Identifiers
+  are 26 character ULIDs (`model.NewID()`), columns are `varchar(26)`.
 - Models live in `pkg/model/` as bun-tagged structs.
 - The embedded Dex stores in this same database, in the table `dex_objects`
   (migration `20261228110000_create_dex_objects.go`), through
