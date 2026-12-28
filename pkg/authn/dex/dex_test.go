@@ -295,7 +295,7 @@ func TestLoginPagesCarryTheBrand(t *testing.T) {
 		return res, string(body)
 	}
 
-	for path, kind := range map[string]string{"/theme/logo.svg": "image/svg+xml", "/theme/favicon.ico": "image/x-icon"} {
+	for path, kind := range map[string]string{"/theme/logo.svg": "image/svg+xml", "/theme/favicon.svg": "image/svg+xml"} {
 		res, body := get(path)
 		require.Equal(t, http.StatusOK, res.StatusCode, path)
 		require.Contains(t, res.Header.Get("Content-Type"), kind, path)
@@ -309,7 +309,7 @@ func TestLoginPagesCarryTheBrand(t *testing.T) {
 	require.Equal(t, http.StatusOK, res.StatusCode)
 	require.Contains(t, html, "<title>"+Name+"</title>")
 	require.Contains(t, html, "theme/logo.svg")
-	require.Contains(t, html, "theme/favicon.ico")
+	require.Contains(t, html, "theme/favicon.svg")
 }
 
 func TestNoSettingForTheLook(t *testing.T) {
