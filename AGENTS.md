@@ -881,6 +881,7 @@ that you did not run.
 - Never print, log, commit or paste secrets, tokens or `mise.local.toml`
   contents. Document content is never logged. Do not read files outside the
   repository unless the work requires it.
+- The contract has two security schemes only, `Header` (`X-API-Key`) and `Bearer`, each carrying a session credential or a `gpt_` access token; never add a password (`Basic`) scheme.
 - Every API operation needs authentication and authorization (`x-authz`, one
   enforcement point, fail closed); a resource outside the caller's scope answers
   404; never trust ids from the client.

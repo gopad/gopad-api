@@ -341,7 +341,7 @@ a documented conversion to Dex connector config.
 | CLI | OIDC device authorization flow, then optionally exchanges the session for an access token (§5.6) so that it does not depend on short-lived OIDC tokens. |
 | SDKs, automation | An access token (§5.6), or OIDC client credentials of an IdP service account. |
 
-The API accepts `Authorization: Bearer <credential>`. Gopad tells the two kinds
+The contract declares exactly two security schemes, `Bearer` (`Authorization: Bearer <credential>`) and `Header` (`X-API-Key: <credential>`); both carry the same two kinds of credential. There is no `Basic` scheme: a password cannot be checked by Gopad or an external issuer (D6), so it is never accepted. The API accepts `Authorization: Bearer <credential>`. Gopad tells the two kinds
 apart by prefix (access tokens start with `gpt_`); everything else is treated as
 a JWT and validated through JWKS (cached, refreshed on unknown `kid`), `iss`,
 `aud`, `exp`, `nbf` and an algorithm allow-list, with bounded clock skew.

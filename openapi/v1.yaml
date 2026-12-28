@@ -19,7 +19,6 @@ servers:
 security:
   - Header: []
   - Bearer: []
-  - Basic: []
 
 paths:
   /auth/{provider}/request:
@@ -910,12 +909,11 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
+      description: "A session credential or an access token (gpt_...) in the X-API-Key header, told apart by the gpt_ prefix. Passwords are never accepted."
     Bearer:
       type: http
       scheme: bearer
-    Basic:
-      type: http
-      scheme: basic
+      description: "A session credential or an access token (gpt_...) as bearer token, told apart by the gpt_ prefix. Passwords are never accepted."
 
   parameters:
     SearchQueryParam:

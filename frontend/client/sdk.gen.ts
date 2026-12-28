@@ -234,7 +234,6 @@ export const refreshAuth = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/auth/refresh',
     ...options,
@@ -254,7 +253,6 @@ export const verifyAuth = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/auth/verify',
     ...options,
@@ -274,7 +272,6 @@ export const showProfile = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/profile/self',
     ...options,
@@ -294,7 +291,6 @@ export const updateProfile = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/profile/self',
     ...options,
@@ -322,7 +318,6 @@ export const listProfileTokens = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/profile/tokens',
     ...options,
@@ -346,7 +341,6 @@ export const createProfileToken = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/profile/tokens',
     ...options,
@@ -374,7 +368,6 @@ export const deleteProfileToken = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/profile/tokens/{token_id}',
     ...options,
@@ -394,7 +387,6 @@ export const listGroups = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups',
     ...options,
@@ -414,7 +406,6 @@ export const createGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups',
     ...options,
@@ -438,7 +429,6 @@ export const deleteGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}',
     ...options,
@@ -458,7 +448,6 @@ export const showGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}',
     ...options,
@@ -478,7 +467,6 @@ export const updateGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}',
     ...options,
@@ -506,7 +494,6 @@ export const deleteGroupFromUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}/users',
     ...options,
@@ -530,7 +517,6 @@ export const listGroupUsers = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}/users',
     ...options,
@@ -554,7 +540,6 @@ export const attachGroupToUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}/users',
     ...options,
@@ -582,7 +567,6 @@ export const permitGroupUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/groups/{group_id}/users',
     ...options,
@@ -606,7 +590,6 @@ export const listUsers = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users',
     ...options,
@@ -626,7 +609,6 @@ export const createUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users',
     ...options,
@@ -650,7 +632,6 @@ export const deleteUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}',
     ...options,
@@ -670,7 +651,6 @@ export const showUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}',
     ...options,
@@ -690,7 +670,6 @@ export const updateUser = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}',
     ...options,
@@ -718,7 +697,6 @@ export const deleteUserFromGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}/groups',
     ...options,
@@ -742,7 +720,6 @@ export const listUserGroups = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}/groups',
     ...options,
@@ -766,7 +743,6 @@ export const attachUserToGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}/groups',
     ...options,
@@ -794,7 +770,6 @@ export const permitUserGroup = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/users/{user_id}/groups',
     ...options,
@@ -824,7 +799,6 @@ export const listDeadLetters = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/admin/dead-letters',
     ...options,
@@ -848,7 +822,6 @@ export const discardDeadLetter = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/admin/dead-letters/{sequence}',
     ...options,
@@ -872,7 +845,6 @@ export const retryDeadLetter = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/admin/dead-letters/{sequence}/retry',
     ...options,
@@ -896,7 +868,6 @@ export const listServiceAccounts = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts',
     ...options,
@@ -920,7 +891,6 @@ export const createServiceAccount = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts',
     ...options,
@@ -948,7 +918,6 @@ export const deleteServiceAccount = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}',
     ...options,
@@ -972,7 +941,6 @@ export const showServiceAccount = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}',
     ...options,
@@ -996,7 +964,6 @@ export const updateServiceAccount = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}',
     ...options,
@@ -1024,7 +991,6 @@ export const listServiceAccountTokens = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}/tokens',
     ...options,
@@ -1048,7 +1014,6 @@ export const createServiceAccountToken = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}/tokens',
     ...options,
@@ -1076,7 +1041,6 @@ export const deleteServiceAccountToken = <ThrowOnError extends boolean = false>(
     security: [
       { name: 'X-API-Key', type: 'apiKey' },
       { scheme: 'bearer', type: 'http' },
-      { scheme: 'basic', type: 'http' },
     ],
     url: '/service-accounts/{service_account_id}/tokens/{token_id}',
     ...options,

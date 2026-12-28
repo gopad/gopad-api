@@ -202,36 +202,6 @@ func (a *API) Authentication(ctx context.Context, input *openapi3filter.Authenti
 
 		authenticating = user
 
-	case "Basic":
-		username, password, ok := input.RequestValidationInput.Request.BasicAuth()
-
-		if !ok {
-			return fmt.Errorf("missing credentials")
-		}
-
-		user, err := a.storage.Auth.ByCreds(
-			ctx,
-			username,
-			password,
-		)
-
-		if err != nil {
-			logger.Error(
-				"Wrong credentials",
-				slog.Any("error", err),
-				slog.String("user", username),
-			)
-
-			return fmt.Errorf("wrong credentials")
-		}
-
-		logger.Debug(
-			"Authentication",
-			slog.String("user", username),
-		)
-
-		authenticating = user
-
 	default:
 		return fmt.Errorf("unknown security scheme: %s", scheme)
 	}
