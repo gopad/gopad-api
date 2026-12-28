@@ -723,7 +723,9 @@ The OpenAPI spec (`openapi/v1.yaml`) is the **single source of truth**.
 1. Edit `openapi/v1.yaml`
 2. Run `task generate` to regenerate both Go stubs and the TypeScript client
 3. Declare `x-authz` on the operation (a test fails for an operation without
-   it, see `SPEC.md` 6.2); there is no route to register, `pkg/router` mounts
+   it, see `SPEC.md` 6.2; `session: true` for operations that hand out or manage
+   credentials); put new paths next to related ones, in the file's existing
+   style; there is no route to register, `pkg/router` mounts
    every operation from the generated interface
 4. Implement the new handler in `pkg/api/v1/`
 5. `gopad-api routes` prints the route table with what each operation needs

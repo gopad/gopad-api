@@ -177,6 +177,8 @@ func TestParseAuthz(t *testing.T) {
 		{"list", map[string]any{"authenticated": true, "list": "group"}, ""},
 		{"relation", map[string]any{"relation": "admin", "object": "group:{group_id}"}, ""},
 		{"also", map[string]any{"relation": "admin", "object": "platform:gopad", "also": []any{map[string]any{"relation": "user", "object": "group:{group_id}"}}}, ""},
+		{"session", map[string]any{"authenticated": true, "session": true}, ""},
+		{"public session", map[string]any{"public": true, "session": true}, "no session"},
 		{"json", json.RawMessage(`{"public": true}`), ""},
 		{"missing", nil, "missing"},
 		{"empty", map[string]any{}, "exactly one"},
@@ -241,7 +243,8 @@ func TestAuthorizer(t *testing.T) {
 		{"platform missing record", real, "/groups/nope", admin, http.StatusNotFound, ""},
 		{"relation allowed", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}"}), "/groups/" + group.ID, owner, http.StatusOK, group.ID},
 		{"relation denied is 404", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}"}), "/groups/" + group.ID, admin, http.StatusNotFound, ""},
-		{"relation backend error is closed", scoped(t, map[string]any{"relation": "admin", "object": "group:broken"}), "/groups/" + group.ID, owner, http.StatusNotFound, ""},
+		{"relation backend error is unavailable", scoped(t, map[string]any{"relation": "admin", "object": "group:broken"}), "/groups/" + group.ID, owner, http.StatusServiceUnavailable, ""},
+		{"also backend error is unavailable", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}", "also": []any{map[string]any{"relation": "admin", "object": "group:broken"}}}), "/groups/" + group.ID, owner, http.StatusServiceUnavailable, ""},
 		{"also all must hold", scoped(t, map[string]any{"relation": "admin", "object": "group:{group_id}", "also": []any{map[string]any{"relation": "owner", "object": "group:{group_id}"}}}), "/groups/" + group.ID, owner, http.StatusNotFound, ""},
 		{"platform and relation", scoped(t, map[string]any{"relation": "admin", "object": "platform:gopad", "also": []any{map[string]any{"relation": "admin", "object": "group:{group_id}"}}}), "/groups/" + group.ID, owner, http.StatusForbidden, ""},
 	}
@@ -311,7 +314,7 @@ func TestAuthorizerCountsUndecidableChecks(t *testing.T) {
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/groups/"+group.ID, nil))
 
-	require.Equal(t, http.StatusNotFound, rec.Code)
+	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	require.InDelta(t, 1, testutil.ToFloat64(api.authzErrors.WithLabelValues("admin")), 0)
 }
 

@@ -156,7 +156,7 @@ func TestAccessTokensCannotManageTokens(t *testing.T) {
 	for _, call := range []struct{ method, path, body string }{
 		{http.MethodPost, "/profile/tokens", `{"name":"child"}`},
 		{http.MethodDelete, "/profile/tokens/" + created.Token.ID, ""},
-		{http.MethodPost, "/service-accounts", `{"username":"bot"}`},
+		{http.MethodGet, "/profile/tokens", ""},
 	} {
 		rec := s.do(call.method, call.path, call.body, auth)
 		require.Equal(t, http.StatusForbidden, rec.Code, "%s %s: %s", call.method, call.path, rec.Body.String())

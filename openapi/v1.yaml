@@ -146,7 +146,7 @@ paths:
     get:
       summary: "Refresh an auth token before it expires"
       operationId: "RefreshAuth"
-      x-authz: {authenticated: true}
+      x-authz: {authenticated: true, session: true}
       tags:
         - "auth"
       responses:
@@ -226,7 +226,7 @@ paths:
     get:
       summary: "Fetch the access tokens of the personal account"
       operationId: "ListProfileTokens"
-      x-authz: {authenticated: true}
+      x-authz: {authenticated: true, session: true}
       tags:
         - "profile"
       parameters:
@@ -245,7 +245,7 @@ paths:
     post:
       summary: "Create an access token for the personal account"
       operationId: "CreateProfileToken"
-      x-authz: {authenticated: true}
+      x-authz: {authenticated: true, session: true}
       tags:
         - "profile"
       requestBody:
@@ -266,7 +266,7 @@ paths:
     delete:
       summary: "Revoke an access token of the personal account"
       operationId: "DeleteProfileToken"
-      x-authz: {authenticated: true}
+      x-authz: {authenticated: true, session: true}
       tags:
         - "profile"
       parameters:
@@ -856,7 +856,7 @@ paths:
     get:
       summary: "Fetch the access tokens of a service account"
       operationId: "ListServiceAccountTokens"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz: {relation: admin, object: "platform:gopad", session: true}
       tags:
         - "service-account"
       parameters:
@@ -878,7 +878,7 @@ paths:
     post:
       summary: "Create an access token for a service account"
       operationId: "CreateServiceAccountToken"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz: {relation: admin, object: "platform:gopad", session: true}
       tags:
         - "service-account"
       parameters:
@@ -903,7 +903,7 @@ paths:
     delete:
       summary: "Revoke an access token of a service account"
       operationId: "DeleteServiceAccountToken"
-      x-authz: {relation: admin, object: "platform:gopad"}
+      x-authz: {relation: admin, object: "platform:gopad", session: true}
       tags:
         - "service-account"
       parameters:

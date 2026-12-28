@@ -434,7 +434,7 @@ without an interactive IdP session.
   reason. Deactivating or deleting a service account revokes its tokens.
 - **Management:** only with a session of a signed in person: a request that was
   authenticated by an access token cannot create, revoke or otherwise change
-  tokens or service accounts (`403`). Revocation is immediate.
+  tokens or service accounts (`403`, `x-authz` `session: true`). Revocation is immediate.
 - **Hygiene:** the log, trace and metric key of a token request is the token
   id (`auth.token_id` on the span), never the token. Audit events and rate
   limiting of failed verifications follow with the rate limiter (§12).
@@ -521,13 +521,18 @@ with the code; `pkg/authz` tests run the engine against it.
   x-authz: {authenticated: true}                          # any signed in user
   x-authz: {authenticated: true, list: group}             # a list the handler scopes
   x-authz: {public: true}                                 # anyone (with `security: []`)
+  x-authz: {authenticated: true, session: true}           # credentials: sessions only
   ```
 
   The subject is `user:<id>`. The records of the path (`group_id`, `user_id`)
   are loaded into the request context by the same middleware. A denied
-  resource answers `404`, a denied platform operation `403`; a check the
-  backend cannot decide is logged, counted in
-  `<namespace>_authz_check_errors_total{relation}` and denied, never allowed.
+  resource answers `404`, a denied platform operation `403`. A check the
+  backend cannot decide (unreachable, failing) answers `503` for every kind of
+  rule, `also` included, is logged and counted in
+  `<namespace>_authz_check_errors_total{relation}`, and is never allowed.
+  `session: true` marks an operation that hands out or manages credentials
+  (token management, refresh): a request authenticated by an access token is
+  refused with `403`.
   The `platform` type is answered by the platform admin flag of the user, not
   by a tuple. `gopad-api routes` prints the table (`--format table|json`).
 - List endpoints use `ListObjects` or filter a candidate set with `BatchCheck`;

@@ -13,22 +13,6 @@ import (
 	"github.com/gopad/gopad-api/pkg/validate"
 )
 
-// sessionOnly refuses a request that was authenticated by an access token:
-// tokens are created, changed and revoked by a signed in person, never by a
-// token, so a leaked token cannot mint or hide others.
-func (a *API) sessionOnly(w http.ResponseWriter, r *http.Request) bool {
-	if current.GetToken(r.Context()) == nil {
-		return true
-	}
-
-	a.RenderNotify(w, r, Notification{
-		Message: ToPtr("Access tokens cannot manage access tokens"),
-		Status:  ToPtr(http.StatusForbidden),
-	})
-
-	return false
-}
-
 // ListProfileTokens implements the v1.ServerInterface.
 func (a *API) ListProfileTokens(w http.ResponseWriter, r *http.Request, params ListProfileTokensParams) {
 	sort, limit, offset, _ := toPageParams(params.Sort, params.Limit, params.Offset, nil)
@@ -49,10 +33,6 @@ func (a *API) ListProfileTokens(w http.ResponseWriter, r *http.Request, params L
 
 // CreateProfileToken implements the v1.ServerInterface.
 func (a *API) CreateProfileToken(w http.ResponseWriter, r *http.Request) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	principal := current.GetUser(r.Context())
 
 	a.createToken(w, r, principal, principal, "CreateProfileToken")
@@ -60,10 +40,6 @@ func (a *API) CreateProfileToken(w http.ResponseWriter, r *http.Request) {
 
 // DeleteProfileToken implements the v1.ServerInterface.
 func (a *API) DeleteProfileToken(w http.ResponseWriter, r *http.Request, tokenID TokenID) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	a.revokeToken(w, r, current.GetUser(r.Context()).ID, tokenID, "DeleteProfileToken")
 }
 
@@ -124,10 +100,6 @@ func (a *API) ShowServiceAccount(w http.ResponseWriter, r *http.Request, _ Servi
 
 // CreateServiceAccount implements the v1.ServerInterface.
 func (a *API) CreateServiceAccount(w http.ResponseWriter, r *http.Request) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	body := &CreateServiceAccountBody{}
 
 	if err := json.NewDecoder(r.Body).Decode(body); err != nil {
@@ -173,10 +145,6 @@ func (a *API) CreateServiceAccount(w http.ResponseWriter, r *http.Request) {
 
 // UpdateServiceAccount implements the v1.ServerInterface.
 func (a *API) UpdateServiceAccount(w http.ResponseWriter, r *http.Request, _ ServiceAccountID) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	record := a.ServiceAccountFromContext(r.Context())
 	body := &UpdateServiceAccountBody{}
 
@@ -224,10 +192,6 @@ func (a *API) UpdateServiceAccount(w http.ResponseWriter, r *http.Request, _ Ser
 
 // DeleteServiceAccount implements the v1.ServerInterface.
 func (a *API) DeleteServiceAccount(w http.ResponseWriter, r *http.Request, _ ServiceAccountID) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	record := a.ServiceAccountFromContext(r.Context())
 
 	if err := a.storage.ServiceAccounts.Delete(r.Context(), record.ID); err != nil {
@@ -272,10 +236,6 @@ func (a *API) ListServiceAccountTokens(w http.ResponseWriter, r *http.Request, _
 
 // CreateServiceAccountToken implements the v1.ServerInterface.
 func (a *API) CreateServiceAccountToken(w http.ResponseWriter, r *http.Request, _ ServiceAccountID) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	a.createToken(
 		w,
 		r,
@@ -287,10 +247,6 @@ func (a *API) CreateServiceAccountToken(w http.ResponseWriter, r *http.Request, 
 
 // DeleteServiceAccountToken implements the v1.ServerInterface.
 func (a *API) DeleteServiceAccountToken(w http.ResponseWriter, r *http.Request, _ ServiceAccountID, tokenID TokenID) {
-	if !a.sessionOnly(w, r) {
-		return
-	}
-
 	a.revokeToken(w, r, a.ServiceAccountFromContext(r.Context()).ID, tokenID, "DeleteServiceAccountToken")
 }
 

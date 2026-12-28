@@ -30,11 +30,16 @@ import (
 //	x-authz: {authenticated: true}                           any signed in user
 //	x-authz: {authenticated: true, list: group}              a list the handler scopes
 //	x-authz: {public: true}                                  anyone, without a token
+//	x-authz: {authenticated: true, session: true}            only a session, an access token is refused
 //
 // {name} is a path parameter. The subject is `user:<id>` of the signed in
 // user. A denied resource answers 404, like one that does not exist, a denied
-// platform operation 403. Whatever cannot be decided (no rule, unknown route,
-// missing user, unreachable backend) never lets the request through.
+// platform operation 403. A check the backend cannot decide answers 503 for
+// every kind of rule, is logged and counted. Whatever else cannot be decided
+// (no rule, unknown route, missing user) never lets the request through.
+// `session: true` marks an operation that hands out or manages credentials
+// (tokens, refresh): a request authenticated by an access token is refused
+// with 403.
 
 const (
 	// platformType is the object type of the operations of platform admins.
@@ -73,6 +78,10 @@ type AuthzRule struct {
 
 	// Also are further rules that must hold after the primary one.
 	Also []AuthzCheck
+
+	// Session operations hand out or manage credentials and are for sessions
+	// only, a request authenticated by an access token is refused.
+	Session bool
 }
 
 // Checks returns the primary rule followed by the further ones, empty for an
@@ -91,9 +100,9 @@ func (r AuthzRule) Describe() string {
 	case r.Public:
 		return "public"
 	case r.Authenticated && r.List != "":
-		return "authenticated (list " + r.List + ")"
+		return "authenticated (list " + r.List + ")" + r.sessionSuffix()
 	case r.Authenticated:
-		return "authenticated"
+		return "authenticated" + r.sessionSuffix()
 	}
 
 	parts := make([]string, 0, 1+len(r.Also))
@@ -102,11 +111,19 @@ func (r AuthzRule) Describe() string {
 		parts = append(parts, check.Relation+" "+check.Object)
 	}
 
-	return strings.Join(parts, " + ")
+	return strings.Join(parts, " + ") + r.sessionSuffix()
+}
+
+func (r AuthzRule) sessionSuffix() string {
+	if r.Session {
+		return ", session only"
+	}
+
+	return ""
 }
 
 var (
-	authzKeys = []string{"public", "authenticated", "list", "relation", "object", "also"}
+	authzKeys = []string{"public", "authenticated", "list", "relation", "object", "also", "session"}
 	alsoKeys  = []string{"relation", "object"}
 )
 
@@ -134,6 +151,7 @@ func ParseAuthz(operation string, value any) (AuthzRule, error) {
 	rule.Public, _ = raw["public"].(bool)
 	rule.Authenticated, _ = raw["authenticated"].(bool)
 	rule.List, _ = raw["list"].(string)
+	rule.Session, _ = raw["session"].(bool)
 	rule.Check.Relation, _ = raw["relation"].(string)
 	rule.Check.Object, _ = raw["object"].(string)
 
@@ -187,6 +205,10 @@ func ParseAuthz(operation string, value any) (AuthzRule, error) {
 
 	if kinds != 1 {
 		return rule, fmt.Errorf("operation %s: x-authz needs exactly one of public, authenticated or relation with object", operation)
+	}
+
+	if rule.Session && rule.Public {
+		return rule, fmt.Errorf("operation %s: x-authz a public operation has no session", operation)
 	}
 
 	if rule.List != "" && !rule.Authenticated {
@@ -374,6 +396,15 @@ func (z *Authorizer) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		if record := current.GetToken(r.Context()); record != nil && rule.Session {
+			z.api.RenderNotify(w, r, Notification{
+				Message: ToPtr("Access tokens cannot hand out or manage credentials"),
+				Status:  ToPtr(http.StatusForbidden),
+			})
+
+			return
+		}
+
 		// A token can narrow what its owner may do, never widen it: a token
 		// of the scope read only reads.
 		if record := current.GetToken(r.Context()); record != nil &&
@@ -457,10 +488,13 @@ func (z *Authorizer) Middleware(next http.Handler) http.Handler {
 					z.errors.WithLabelValues(check.Relation).Inc()
 				}
 
-				// Never an implicit allow, and the answer of the resource
-				// stays the one of a denial so that it does not tell that it
-				// exists.
-				allowed = false
+				// Never an implicit allow: the caller tries again.
+				z.api.RenderNotify(w, r, Notification{
+					Message: ToPtr("Authorization is not available"),
+					Status:  ToPtr(http.StatusServiceUnavailable),
+				})
+
+				return
 			}
 
 			if !allowed {

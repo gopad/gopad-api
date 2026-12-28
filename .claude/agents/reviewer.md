@@ -34,7 +34,7 @@ fanned out across replicas), partial failure, cleanup and deletion semantics (de
 removes content, attachments and tuples).
 
 **Security** —
-- Every operation declares `x-authz` (authorization only through it, no hand-written routes or inline role checks, paths sorted); one enforcement point; no inline role checks; no tuple writes
+- Every operation declares `x-authz` (authorization only through it, no hand-written routes or inline role checks, new paths next to related ones in the file's existing style); one enforcement point; no inline role checks; no tuple writes
   from handlers; fail closed (`403`, `503` when OpenFGA is down, never an implicit allow). Access
   outside the caller's scope answers **404**; no id from the client is trusted (IDOR, mass
   assignment, path/body mismatch); lists filtered by `ListObjects` or `BatchCheck`, not in memory.
