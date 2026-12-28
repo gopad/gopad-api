@@ -493,6 +493,12 @@ the SPA. Scripts get a token headless with
 
 - ORM: **bun** (`uptrace/bun`)
 - Supported drivers: `sqlite3`, `mysql`/`mariadb`, `postgres`/`postgresql`
+- Who migrates: `database.migrate` (default true) applies pending migrations
+  when the server starts, for a single node. With `false` the server only waits
+  (about two minutes) for `gopad-api database migrate`, which the chart runs as
+  a hook job; the key must be false with more than one replica
+  (`Config.Validate`). The same switch covers the embedded authorization
+  datastore. The command always migrates and ignores the key.
 - Migrations live in `pkg/migrations/` as timestamped Go files (e.g.,
   `20250116073247_create_templates.go`).
 - To add a migration: create a new `YYYYMMDDHHMMSS_description.go` file in
@@ -590,13 +596,12 @@ and `--to-*` flags with the shape of the `authz` section, an `--*-api` URL
 selects an external OpenFGA). It is a snapshot taken while the server is stopped
 and safe to run again. The copy itself is `authz.Migrate`.
 
-**Background jobs.** Periodic work (the cleanup of expired tokens, in gexec also
-the dispatch watchdog) is a `jobs.Job` of `pkg/jobs`, registered in the start
-command and carried by the durable queue (`Broker.Enqueue` and `Broker.Work`,
-JetStream): every replica asks for a job when it is due, the queue keeps one per
-period and one replica works it. A job is idempotent. Do not add tickers to
-`pkg/command`. Work that belongs to the domain, like the execution of a job by a
-runner in gexec, is not a background job.
+**Background jobs.** Periodic work (the cleanup of expired tokens) is a
+`jobs.Job` of `pkg/jobs`, registered in the start command and carried by the
+durable queue (`Broker.Enqueue` and `Broker.Work`, JetStream): every replica
+asks for a job when it is due, the queue keeps one per period and one replica
+works it. A job is idempotent. Do not add tickers to `pkg/command`. Work that
+belongs to the domain is not a background job.
 
 **Adding a key** (all of it, in one change): the field in `pkg/config` (with a
 doc comment, which becomes the description in the schema, a
@@ -620,7 +625,7 @@ baseline in `SPEC.md`, parts of it are still being implemented):
 | Section     | Env prefix              | Purpose                                                                                                                                                                                                      |
 | ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `server`    | `GOPAD_API_SERVER_*`    | HTTP listen address, public URL (`host`), TLS, frontend path, trusted proxies, `replicas` (chart hint), `strict` (refuse unsafe combinations)                                                                |
-| `database`  | `GOPAD_API_DATABASE_*`  | Driver, host, credentials (SQLite by default)                                                                                                                                                                |
+| `database`  | `GOPAD_API_DATABASE_*`  | Driver, host, credentials (SQLite by default), `migrate` (migrate at start)                                                                                                                                  |
 | `auth`      | `GOPAD_API_AUTH_*`      | `mode` embedded Dex or external OIDC, providers file, provisioning and linking, `token.max_lifetime` of access tokens, `dex.expiry.*` (session lifetime of the embedded Dex, ignored with external), `dex.*` |
 | `authz`     | `GOPAD_API_AUTHZ_*`     | `mode` embedded or external OpenFGA, embedded datastore                                                                                                                                                      |
 | `queue`     | `GOPAD_API_QUEUE_*`     | `driver` embedded or nats; `embedded.path` (default `storage/queue`), `embedded.store` (`file`; `memory` for tests), `dlq_max_age` (default `720h`)                                                          |

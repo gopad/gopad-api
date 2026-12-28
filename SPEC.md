@@ -234,7 +234,8 @@ application:
   (`storage/authz.sqlite3`). `authz.mode` selects `embedded` or `external`; the
   embedded datastore is chosen by `authz.driver` (`sqlite3`, `postgres`,
   `mysql`, `mariadb`) and connection keys that mirror `database.*`, empty
-  meaning the main database; migrations run by Gopad at start;
+  meaning the main database; migrations run by Gopad at start unless
+  `database.migrate` is false, then `gopad-api database migrate` runs them;
 - a **store** and the **authorization model** are created at first start if
   absent and the model is upgraded on a Gopad upgrade (a new, immutable model
   version is written and the active version id is recorded).
@@ -747,9 +748,16 @@ server that only stores opaque updates (§19).
 
 - ORM: bun. Drivers: SQLite (default, in-memory for tests), PostgreSQL, MySQL,
   MariaDB.
-- Migrations are timestamped Go files in `pkg/migrations/`, run automatically at
-  start (single-flight via the database lock) or explicitly with
-  `gopad-api db migrate`.
+- Migrations are timestamped Go files in `pkg/migrations/`. `database.migrate`
+  (default true) applies them when the server starts (single-flight via the
+  database lock), which suits one node. With `false` the server never writes the
+  schema: it waits up to two minutes until nothing is pending and then fails
+  naming `gopad-api database migrate`, which runs them explicitly (the command
+  ignores the key) and also migrates and bootstraps the embedded authorization
+  datastore. More than one replica requires `false` and is refused otherwise.
+  The Dex table is a migration of its own, the JetStream streams are not schema
+  and the admin and authorization model bootstrap are idempotent seeds under a
+  lock, they stay at start.
 - Migrations must work on all supported drivers and are tested against each in
   CI. Schema changes follow expand/contract so that a rolling update with old
   and new replicas side by side works.
@@ -967,7 +975,7 @@ combination names the offending key and stops the process.
 | `metrics`   | `addr`, `token`, `pprof`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `tracing`   | `endpoint`, `sample_ratio`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `log`       | `level` (`info`), `pretty`, `color`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `database`  | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options`; MariaDB reads and writes times in `loc=UTC` unless `options` sets `loc`, rows written under another location are not converted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `database`  | `driver` (`sqlite3`; `postgres`, `mysql`, `mariadb`), `address`, `port`, `username`, `password`, `name`, `options`, `migrate` (bool, default true, restart; false when a job migrates, required with `server.replicas > 1`); MariaDB reads and writes times in `loc=UTC` unless `options` sets `loc`, rows written under another location are not converted                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `auth`      | `mode` (`embedded`: Dex in process; `external`: the providers), `providers` (list of external OpenID Connect providers, all active at once, each with a `driver`: `oidc` or `entraid`, `name`, `client_id`, `client_secret`, `endpoints`, `mappings`, `admins`), `config` (optional file with the root keys `providers` and `connectors`, a path, `file:///path` or `base64://content`), `provision` (`allow`; `require-preprovisioned`), `link_by` (ordered list of `sub`, `email`, `username`, `upn`; default `sub,email`, with `auth.mode=embedded` `email`), `token.max_lifetime` (longest lifetime of an access token and the default, `8760h`), `dex.*` (`connectors` (Dex entries `type`, `id`, `name`, `config`), `static_users`, `local_users` (`true`), `development`, `expiry.id_tokens` (`24h`), `expiry.refresh_idle` (`168h`), `expiry.refresh_absolute` (`720h`); the session lifetime of the embedded Dex, ignored with `auth.mode=external`, restart) |
 | `authz`     | `mode` (`embedded`; `external`); embedded datastore `driver`, `address`, `port`, `username`, `password`, `name`, `options` (empty: the main database, SQLite gets its own file); external `api`, `store`, `token`, `tls.*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `queue`     | `driver` (`embedded`; `nats`), `address`, `username`, `password`, `token`, `tls.*`; embedded only: `embedded.path` (`storage/queue`), `embedded.store` (`file`; `file`, `memory`); `dlq_max_age` (`720h`, how long a dead letter is kept)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1181,8 +1189,13 @@ The chart is a supported deliverable, versioned together with the application.
   of the release do not exist yet, its password comes from an existing Secret or
   from the database Secret rendered as a hook resource of lower weight. The
   server retries the migration while another replica or the hook holds the lock.
-  Pods run non-root with a read-only root filesystem, a writable `storage/`
-  volume, dropped capabilities and the runtime-default seccomp profile.
+  While the hook job is rendered the chart sets `database.migrate` to `false`
+  (computed, not settable in `config`) and the servers wait for it; without a
+  hook job (SQLite, `migrate.enabled=false`, or an embedded authorization
+  datastore on SQLite that lives in the pod) the server migrates itself, which
+  the chart refuses to render with more than one replica. Pods run non-root with
+  a read-only root filesystem, a writable `storage/` volume, dropped
+  capabilities and the runtime-default seccomp profile.
 - **Configuration, secrets and rollout.**
   - The chart refuses combinations the server would refuse: `helm template`
     fails with one message per problem. `values.config` holds the keys of
@@ -1219,8 +1232,8 @@ The chart is a supported deliverable, versioned together with the application.
   HorizontalPodAutoscaler (HA profile only), optional sub-charts or documented
   references for NATS, Redis, and PostgreSQL. Dex under `/dex` is exposed by the
   same Ingress.
-- Rolling updates run migrations once (a Job or a leader lock), pods become
-  ready only after migrations complete.
+- Rolling updates run migrations once (the hook job, or the built-in migration
+  of a single node), pods become ready only after migrations complete.
 - Chart tests: `helm lint`, `kubeconform`, and a values-versus-flags parity
   test, run for every profile in `chart/ci/*-values.yaml` (`standalone`, `ha`
   with Secrets the user keeps and `ha-created` where the chart makes them),
@@ -1440,7 +1453,12 @@ cannot answer is 503. Planned and not built yet: the web interface for them (a
 CRUD table each), the endpoints that share a workspace with users and groups,
 the real-time editing of a document and the group tuples the group relation of
 the model needs (2026-12-28). | The shared authorization code needs a domain
-with relation scoped lists; the pads of the product live in documents. |
+with relation scoped lists; the pads of the product live in documents. | | D29 |
+The migrations at start are optional: `database.migrate` (default true); a job
+(`database migrate`, which also prepares the embedded authorization datastore)
+runs them for chart deployments and the server then only waits for them; more
+than one replica refuses `true` (2026-12-28). | A single node needs no job, a
+fleet must not race on the schema. |
 
 ---
 
