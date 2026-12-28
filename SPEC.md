@@ -269,7 +269,7 @@ Embedded Dex is the default identity provider and provides:
 - OIDC discovery, JWKS and the standard endpoints, mounted under `{server.root}/dex`
   of the Gopad listener, so the issuer is `{server.host}/dex`. Gopad registers
   itself as the public client `web` (authorization code with PKCE, no secret) (the public client `web`);
-- login pages branded by the project: the product name, logo and favicon are fixed and embedded in the binary (`pkg/authn/dex/web.go`, `pkg/authn/dex/brand/`), served from the Dex mount at `theme/logo.svg` and `theme/favicon.ico`, with no setting for them.
+- login pages branded by the project: the product name, logo and favicon are fixed and embedded in the binary (`pkg/authn/dex/web.go`, `pkg/authn/dex/brand/`), served from the Dex mount at `theme/logo.svg` and `theme/favicon.svg`, with no setting for them.
 
 **How users get into Gopad in embedded mode.** With `auth.dex.local_users` (default `true`) Dex's built-in password connector (`enablePasswordDB`) holds the **credentials and does the authentication** for local users; Gopad manages those entries through Dex's own API **in process** (no gRPC listener) and keeps only the user record (profile, `active`, groups, tuples, tokens). Connector users keep their identity upstream and reach Gopad as claims or SCIM records. The full split, the linking rules and the lifecycle are in the baseline of the configuration reference (**Users and Dex**).
 
