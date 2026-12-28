@@ -1,7 +1,13 @@
 # Gopad: API server
 
-[![General Workflow](https://github.com/gopad/gopad-api/actions/workflows/general.yml/badge.svg)](https://github.com/gopad/gopad-api/actions/workflows/general.yml) [![Join the Matrix chat at https://matrix.to/#/#gopad:matrix.org](https://img.shields.io/badge/matrix-%23gopad-7bc9a4.svg)](https://matrix.to/#/#gopad:matrix.org) [![Codacy Badge](https://app.codacy.com/project/badge/Grade/7143ea13bd644aa3be6749ca967be7d0)](https://app.codacy.com/gh/gopad/gopad-api/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade) [![Go Reference](https://pkg.go.dev/badge/github.com/gopad/gopad-api.svg)](https://pkg.go.dev/github.com/gopad/gopad-api) [![GitHub Repo](https://img.shields.io/badge/github-repo-yellowgreen)](https://github.com/gopad/gopad-api) [![Hosted By: Cloudsmith](https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square)](https://cloudsmith.com)
+[![General Workflow][general-workflow-badge]][general-workflow]
+[![Join the Matrix chat][matrix-badge]][matrix]
+[![Codacy Badge][codacy-badge]][codacy]
+[![Go Reference][go-reference-badge]][go-reference]
+[![GitHub Repo][repository-badge]][repository]
+[![Hosted By: Cloudsmith][cloudsmith-badge]][cloudsmith]
 
+<!-- prettier-ignore -->
 > [!CAUTION]
 > This project is in active development and does not provide any stable release
 > yet, you can expect breaking changes until our first real release!
@@ -16,10 +22,10 @@ the API and with VueJS for the UI.
 You can download prebuilt binaries from the [GitHub releases][releases] or from
 our [download site][downloads]. Besides that we also prepared repositories for
 DEB and RPM packages which can be found at [Cloudsmith][pkgrepo]. If you prefer
-to use containers you could use our images published on [GHCR][ghcr],
-[Docker Hub][dockerhub] or [Quay][quay]. You are a Mac user? Just take a look
-at our [homebrew formula][homebrew]. If you need further guidance how to
-install this take a look at our [documentation][docs].
+to use containers you could use our images published on [GHCR][ghcr], [Docker
+Hub][dockerhub] or [Quay][quay]. You are a Mac user? Just take a look at our
+[homebrew formula][homebrew]. If you need further guidance how to install this
+take a look at our [documentation][docs].
 
 Package repository hosting is graciously provided by [Cloudsmith][cloudsmith].
 Cloudsmith is the only fully hosted, cloud-native, universal package management
@@ -69,15 +75,15 @@ task watch:frontend
 ```
 
 The development server of the backend should be running on
-[http://localhost:8080](http://localhost:8080) while the frontend should be
-running on [http://localhost:5173](http://localhost:5173). Generally it supports
-hot reloading which means the services are automatically restarted/reloaded on
-code changes.
+[http://localhost:8080][localhost-backend] while the frontend should be running
+on [http://localhost:5173][localhost-frontend]. Generally it supports hot
+reloading which means the services are automatically restarted/reloaded on code
+changes.
 
 ## Security
 
 If you find a security issue please contact
-[gopad@webhippie.de](mailto:gopad@webhippie.de) first.
+[gopad@webhippie.de][security-contact] first.
 
 ## Contributing
 
@@ -115,7 +121,7 @@ fine it will also create automatically a new release at least once a week.
 
 ## Authors
 
--   [Thomas Boerger](https://github.com/tboerger)
+- [Thomas Boerger][thomas-boerger]
 
 ## License
 
@@ -127,17 +133,37 @@ Apache-2.0
 Copyright (c) 2018 Thomas Boerger <thomas@webhippie.de>
 ```
 
-[releases]: https://github.com/gopad/gopad-api/releases
-[downloads]: https://dl.gopad.eu
-[homebrew]: https://github.com/gopad/homebrew-gopad
-[ghcr]: https://github.com/orgs/gopad/packages
-[dockerhub]: https://hub.docker.com/r/gopad/gopad-api/tags/
-[quay]: https://quay.io/repository/gopad/gopad-api?tab=tags
-[docs]: https://gopad.eu/
+[cloudsmith-badge]:
+  https://img.shields.io/badge/OSS%20hosting%20by-cloudsmith-blue?logo=cloudsmith&style=flat-square
 [cloudsmith]: https://cloudsmith.com/
-[gotask]: https://taskfile.dev/installation/
-[devcontainer]: https://containers.dev/
-[mise]: https://mise.jdx.dev/
-[mise-install]: https://mise.jdx.dev/getting-started.html
+[codacy-badge]:
+  https://app.codacy.com/project/badge/Grade/7143ea13bd644aa3be6749ca967be7d0
+[codacy]:
+  https://app.codacy.com/gh/gopad/gopad-api/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade
 [commits]: https://www.conventionalcommits.org/en/v1.0.0/
+[devcontainer]: https://containers.dev/
+[dockerhub]: https://hub.docker.com/r/gopad/gopad-api/tags/
+[docs]: https://gopad.eu/
+[downloads]: https://dl.gopad.eu
+[general-workflow-badge]:
+  https://github.com/gopad/gopad-api/actions/workflows/general.yml/badge.svg
+[general-workflow]:
+  https://github.com/gopad/gopad-api/actions/workflows/general.yml
+[ghcr]: https://github.com/orgs/gopad/packages
+[go-reference-badge]: https://pkg.go.dev/badge/github.com/gopad/gopad-api.svg
+[go-reference]: https://pkg.go.dev/github.com/gopad/gopad-api
+[gotask]: https://taskfile.dev/installation/
+[homebrew]: https://github.com/gopad/homebrew-gopad
+[localhost-backend]: http://localhost:8080
+[localhost-frontend]: http://localhost:5173
+[matrix-badge]: https://img.shields.io/badge/matrix-%23gopad-7bc9a4.svg
+[matrix]: https://matrix.to/#/#gopad:matrix.org
+[mise-install]: https://mise.jdx.dev/getting-started.html
+[mise]: https://mise.jdx.dev/
+[quay]: https://quay.io/repository/gopad/gopad-api?tab=tags
+[releases]: https://github.com/gopad/gopad-api/releases
+[repository-badge]: https://img.shields.io/badge/github-repo-yellowgreen
+[repository]: https://github.com/gopad/gopad-api
+[security-contact]: mailto:gopad@webhippie.de
 [semver]: https://semver.org/
+[thomas-boerger]: https://github.com/tboerger
