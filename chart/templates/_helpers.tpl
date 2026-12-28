@@ -71,6 +71,12 @@ per problem, like the server does with server.strict.
 {{- define "gopad-api.validate" -}}
 {{- $problems := list -}}
 {{- $c := .Values.config -}}
+{{- if hasKey $c.database "migrate" -}}
+{{- $problems = append $problems "config.database.migrate is computed by the chart, remove it: the migrate hook job runs the migrations whenever it is rendered" -}}
+{{- end -}}
+{{- if and (gt (int .Values.server.replicas) 1) (include "gopad-api.migrate.builtin" .) -}}
+{{- $problems = append $problems "more than one replica needs the migrate hook job and no built-in migrations: set migrate.enabled true, use a networked config.database.driver and an authz that is not embedded on sqlite3" -}}
+{{- end -}}
 {{- if not (has .Values.profile (list "standalone" "ha")) -}}
 {{- $problems = append $problems (printf "profile must be standalone or ha, got %q" .Values.profile) -}}
 {{- end -}}
@@ -143,6 +149,15 @@ an existing Secret that the user keeps.
 {{/* The migrate hook job runs with a networked database only. */}}
 {{- define "gopad-api.migrate.enabled" -}}
 {{- if and .Values.migrate.enabled (ne .Values.config.database.driver "sqlite3") -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+Whether the server migrates by itself at start (database.migrate). The hook
+job owns the schema whenever it runs, except for an embedded authorization
+datastore on SQLite: that file lives in the pod, the job cannot prepare it.
+*/}}
+{{- define "gopad-api.migrate.builtin" -}}
+{{- if or (not (include "gopad-api.migrate.enabled" .)) (and (eq .Values.config.authz.mode "embedded") (eq .Values.config.authz.driver "sqlite3")) -}}true{{- end -}}
 {{- end -}}
 
 {{- define "gopad-api.migrate.secretName" -}}

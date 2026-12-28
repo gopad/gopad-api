@@ -23,6 +23,34 @@ fi
 
 echo "refused: a hook job that uses the service account of the release"
 
+# The migrations run in the hook job whenever it is rendered and in the server
+# otherwise: database.migrate of the rendered server.yaml says which one.
+migrate_of() {
+  helm template "${release}" chart "$@" |
+    yq 'select(.kind == "ConfigMap" and .metadata.name == "gopad-api-server").data."server.yaml"' |
+    yq '.database.migrate'
+}
+
+expect_migrate() {
+  want="$1"
+  shift
+  got="$(migrate_of "$@")"
+
+  if [ "${got}" != "${want}" ]; then
+    echo "database.migrate is ${got}, want ${want}: $*" >&2
+    return 1
+  fi
+
+  echo "database.migrate ${want}: $*"
+}
+
+status=0
+
+expect_migrate true -f chart/ci/standalone-values.yaml || status=1
+expect_migrate false -f chart/ci/ha-values.yaml || status=1
+expect_migrate false -f chart/ci/ha-created-values.yaml || status=1
+expect_migrate true -f chart/ci/ha-values.yaml --set server.replicas=1 --set migrate.enabled=false || status=1
+
 # Every one of these must be refused by the values schema or by the guards.
 refused() {
   if helm template "${release}" chart "$@" >/dev/null 2>&1; then
@@ -33,8 +61,6 @@ refused() {
   echo "refused: $*"
 }
 
-status=0
-
 refused --set server.replcas=1 || status=1
 refused --set server.replicas=abc || status=1
 refused --set server.replicas=0 || status=1
@@ -43,6 +69,8 @@ refused --set config.log.level=loud || status=1
 refused --set config.queue.driver=kafka || status=1
 refused --set config.nonsense=1 || status=1
 refused --set server.replicas=2 || status=1
+refused -f chart/ci/ha-values.yaml --set migrate.enabled=false || status=1
+refused --set config.database.migrate=true || status=1
 refused --set "config.auth.providers[0].name=same" --set "authFile.providers[0].name=same" --set "config.auth.providers[0].driver=oidc" --set "authFile.providers[0].driver=oidc" || status=1
 
 exit "${status}"
