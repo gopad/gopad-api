@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Fail when a generated file (schemas, chart readme) is stale or a configuration file does not validate against its schema"
+#MISE description="Fail when a generated file is stale or a configuration file does not validate against its schema"
 set -euo pipefail
 
 release="gopad-api"
@@ -8,8 +8,9 @@ go run ./hack/jsonschema --root . --out config --check
 go run ./hack/jsonschema --root . --out config --example --check
 python3 -I hack/chart/schema.py --check chart
 
-# The readme of the chart is generated, compare what helm-docs would write.
-if ! diff -u chart/README.md <(helm-docs --chart-search-root chart --log-level error --dry-run) >&2; then
+# The chart readme is generated, compare a dry run with the file.
+if ! helm-docs --chart-search-root chart --log-level error --dry-run |
+  cmp -s - chart/README.md; then
   echo "chart/README.md is stale, run: mise run chart:docs" >&2
   exit 1
 fi

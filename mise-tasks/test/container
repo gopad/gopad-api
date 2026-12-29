@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Start or remove a throwaway test service in a container on a random loopback port"
 #USAGE arg "<command>" help="up or down"
-#USAGE arg "<service>" var=#true help="up: postgres, mariadb, redis, openfga, nats or rustfs; down: container names"
+#USAGE arg "<service>" var=#true help="up: postgres, mariadb, redis, nats, openfga or rustfs; down: container names"
 #
 # The mise daemons (`mise daemons start …`) belong to the developer's own work.
 # Agents and their test runs use this task instead: a container of its own with
@@ -53,7 +53,7 @@ waitfor() {
 run() {
   local name="$1"
   shift
-  docker run -d --rm --name "$name" --label "$label" "$@" >/dev/null || { log "docker run of $name failed"; exit 1; }
+  docker run -d --rm --name "$name" --label "$label" "$@" >/dev/null
 }
 
 up() {
@@ -65,7 +65,7 @@ up() {
       run "$name" -p 127.0.0.1::5432 \
         -e POSTGRES_USER=gopad -e POSTGRES_PASSWORD=gopad -e POSTGRES_DB=gopad \
         --tmpfs /var/lib/postgresql \
-        "$POSTGRES_IMAGE" -c max_connections=200 -c fsync=off
+        "$POSTGRES_IMAGE" -c max_connections=1000 -c fsync=off
       port="$(hostport "$name" 5432)"
       waitfor docker exec "$name" pg_isready -h 127.0.0.1 -U gopad
       # The second ready check: the first one passes during the init restart.
@@ -74,7 +74,7 @@ up() {
       printf 'NAME=%s\nGOPAD_API_TEST_POSTGRES_PORT=%s\n' "$name" "$port"
       printf 'GOPAD_API_DATABASE_DRIVER=postgres\nGOPAD_API_DATABASE_ADDRESS=127.0.0.1\nGOPAD_API_DATABASE_PORT=%s\n' "$port"
       printf 'GOPAD_API_DATABASE_USERNAME=gopad\nGOPAD_API_DATABASE_PASSWORD=gopad\nGOPAD_API_DATABASE_NAME=gopad\nGOPAD_API_DATABASE_OPTIONS=sslmode=disable\n'
-      printf 'GOPAD_API_AUTHZ_MODE=embedded\nGOPAD_API_AUTHZ_DRIVER=postgres\nGOPAD_API_AUTHZ_ADDRESS=127.0.0.1\nGOPAD_API_AUTHZ_PORT=%s\n' "$port"
+      printf 'GOPAD_API_AUTHZ_DRIVER=postgres\nGOPAD_API_AUTHZ_ADDRESS=127.0.0.1\nGOPAD_API_AUTHZ_PORT=%s\n' "$port"
       printf 'GOPAD_API_AUTHZ_USERNAME=gopad\nGOPAD_API_AUTHZ_PASSWORD=gopad\nGOPAD_API_AUTHZ_NAME=gopad\nGOPAD_API_AUTHZ_OPTIONS=sslmode=disable\n'
       ;;
     mariadb)
@@ -83,30 +83,23 @@ up() {
         --tmpfs /var/lib/mysql \
         "$MARIADB_IMAGE"
       port="$(hostport "$name" 3306)"
-      waitfor docker exec "$name" mariadb-admin ping -h127.0.0.1 -ugopad -pgopad
-      # The second ready check: the first one passes during the init restart.
-      sleep 2
-      waitfor docker exec "$name" mariadb-admin ping -h127.0.0.1 -ugopad -pgopad
+      waitfor docker exec "$name" healthcheck.sh --connect --innodb_initialized
       printf 'NAME=%s\nGOPAD_API_TEST_MARIADB_PORT=%s\n' "$name" "$port"
       printf 'GOPAD_API_DATABASE_DRIVER=mariadb\nGOPAD_API_DATABASE_ADDRESS=127.0.0.1\nGOPAD_API_DATABASE_PORT=%s\n' "$port"
       printf 'GOPAD_API_DATABASE_USERNAME=gopad\nGOPAD_API_DATABASE_PASSWORD=gopad\nGOPAD_API_DATABASE_NAME=gopad\n'
-      printf 'GOPAD_API_AUTHZ_MODE=embedded\nGOPAD_API_AUTHZ_DRIVER=mariadb\nGOPAD_API_AUTHZ_ADDRESS=127.0.0.1\nGOPAD_API_AUTHZ_PORT=%s\n' "$port"
-      printf 'GOPAD_API_AUTHZ_USERNAME=gopad\nGOPAD_API_AUTHZ_PASSWORD=gopad\nGOPAD_API_AUTHZ_NAME=gopad\n'
       ;;
     redis)
       run "$name" -p 127.0.0.1::6379 "$REDIS_IMAGE"
       port="$(hostport "$name" 6379)"
       waitfor docker exec "$name" redis-cli ping
-      printf 'NAME=%s\nGOPAD_API_TEST_REDIS_PORT=%s\n' "$name" "$port"
-      printf 'GOPAD_API_RATELIMIT_ENABLED=true\nGOPAD_API_RATELIMIT_DRIVER=redis\nGOPAD_API_RATELIMIT_ADDRESS=127.0.0.1:%s\n' "$port"
+      printf 'NAME=%s\nGOPAD_API_RATELIMIT_ENABLED=true\nGOPAD_API_RATELIMIT_DRIVER=redis\nGOPAD_API_RATELIMIT_ADDRESS=127.0.0.1:%s\n' "$name" "$port"
       ;;
     openfga)
-      # In-memory datastore: no database needed, the data is gone with the container.
+      # In-memory datastore: the data is gone with the container, like the others.
       run "$name" -p 127.0.0.1::8080 -e OPENFGA_DATASTORE_ENGINE=memory "$OPENFGA_IMAGE" run
       port="$(hostport "$name" 8080)"
       waitfor curl -fsS "http://127.0.0.1:$port/healthz"
-      printf 'NAME=%s\nGOPAD_API_TEST_OPENFGA_PORT=%s\n' "$name" "$port"
-      printf 'GOPAD_API_AUTHZ_MODE=external\nGOPAD_API_AUTHZ_API=http://127.0.0.1:%s\n' "$port"
+      printf 'NAME=%s\nGOPAD_API_AUTHZ_MODE=external\nGOPAD_API_AUTHZ_API=http://127.0.0.1:%s\n' "$name" "$port"
       ;;
     nats)
       run "$name" -p 127.0.0.1::4222 "$NATS_IMAGE" -js
@@ -131,7 +124,7 @@ up() {
       printf 'GOPAD_API_UPLOAD_ACCESS=WMHJQCKGKWUW1CRGPQ8Y\nGOPAD_API_UPLOAD_SECRET=CKchNYh6D1mn1Vs6XMfnDmuK76PZ3XE3vF56LDS0\n'
       ;;
     *)
-      log "unknown service: $service (postgres, mariadb, redis, openfga, nats, rustfs)"
+      log "unknown service: $service (postgres, mariadb, redis, nats, openfga, rustfs)"
       return 2
       ;;
   esac
