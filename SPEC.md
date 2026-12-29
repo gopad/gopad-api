@@ -247,16 +247,17 @@ version.
 
 1. Embedded OpenFGA on MariaDB is **supported only with the patch set**; SQLite
    and PostgreSQL are the reference datastores.
-2. The fix is carried as a patch series in `patches/openfga/*.patch`, applied to
-   a pinned OpenFGA version through a `replace` in `go.mod` to a maintained fork
-   (`github.com/gopad/openfga`, branch `gopad/vX.Y.Z`), rebuilt automatically
-   when the pinned version changes; a CI job fails when the patches stop
-   applying.
-3. Every patch is sent upstream and links its issue or PR; the patch and the
-   `replace` are **dropped** as soon as a release contains the fix.
-4. CI runs the embedded and external OpenFGA tests against MariaDB, MySQL,
-   PostgreSQL and SQLite. An external OpenFGA on MariaDB is the operator's
-   responsibility.
+2. The fix is carried as a list of statement replacements in
+   `pkg/authz/migrations.go` (`mysqlPatches`). At start the embedded engine
+   takes the MySQL migrations that the pinned OpenFGA module embeds, applies the
+   list in memory and runs the result with the same tool and version table.
+   There is no fork, no `replace` and no copied SQL; a statement that is not
+   found exactly once is an error, so CI fails when a patch stops applying.
+3. Every patch is sent upstream and links its issue or PR; the patch is
+   **dropped** as soon as a release contains the fix.
+4. CI runs the embedded OpenFGA tests against SQLite, PostgreSQL and MariaDB
+   (`task be:test:authz DRIVER=…`). An external OpenFGA on MariaDB is the
+   operator's responsibility.
 
 ### 4.4 Embedded Dex
 
@@ -834,11 +835,51 @@ the first release. English is the source and fallback language.
 - Missing-key checks run in CI; the default locale is complete or the build
   fails.
 
+**Translating the web interface.** The catalogs are
+`frontend/i18n/locales/<lang>.json`, nested vue-i18n messages. `en.json` is
+written in the repository with the code; every other language is translated on
+[Hosted Weblate][weblate], which commits its changes back. The component there
+has the file mask `frontend/i18n/locales/*.json`, the monolingual base file
+`frontend/i18n/locales/en.json`, the format "JSON nested structure file" and a
+JSON output with sorted keys and an indentation of two spaces, so that its
+commits pass the check unchanged. `task fe:i18n:check` (`mise run i18n:check`,
+part of `task fe:lint` and so of `task check` and CI) verifies the format, that
+no language has a key the source lacks, placeholders, linked messages and plural
+forms, that every key code uses exists and every key is used, and that a
+translated view has no text left in its template; the views that are not
+converted yet are only counted (`--strict` lists them). A language named in
+`I18N_REQUIRE` (default `de`) must be complete, any other language may be in
+progress and falls back to English text by text. `task fe:i18n:fix` sorts and
+formats the files and never changes a text. A new language also needs its entry
+in `frontend/i18n/index.ts` today.
+
+**Translating the server.** The texts of the server are gettext catalogs in
+`locales/`: `messages.pot` is the template, `<lang>.po` a language, both
+embedded in the binary (`pkg/i18n` loads them, negotiates the language and
+translates with plural forms). `task be:i18n:extract` scans the code for the
+calls of the translator (`T`, `TC`, `N`, `NC` with literal texts) and for the
+fixed texts of the API answers (`Message: ToPtr("…")` of a `Notification` in
+`pkg/api/v1`, context `api`), writes the template and merges it into every
+catalog: a new message is empty, a reworded one keeps its translation marked
+fuzzy, a removed one is dropped. The template is deterministic (sorted, file
+references without line numbers, no dates), so a stale one is a diff. The tool
+is the Go program `hack/i18n`; `task be:i18n:check` (`I18N_REQUIRE=<lang,…>`
+names the languages that must be complete) verifies that the template matches
+the code and that placeholders and plural forms of the translations are right.
+It is part of `task be:lint`, and German has to be complete by default.
+**(partial)** The handlers do not translate their answers yet: the catalogs and
+the package exist, the request language is not applied.
+
+**Hosted Weblate.** One project with two components. The server: file format
+"gettext PO file", file mask `locales/*.po`, template for new translations
+`locales/messages.pot`; the template is updated in the repository only
+(`task be:i18n:extract`), never by the service. The web interface: as described
+above. `.weblate` configures `wlc`, the command line client, for the project.
+
 ### 11.3 Backend
 
-- Catalogs are the shared `locales/<lang>.json` files (flat key/value, one
-  directory for backend and frontend), embedded with `go:embed` and loaded at
-  start.
+- Catalogs are gettext files, `locales/<lang>.po` with the template
+  `locales/messages.pot`, embedded with `go:embed` and loaded at start.
 - The request locale is resolved by middleware: user preference, then
   `Accept-Language`, then the server default (`i18n.default`, `en`).
 - Everything the server renders for humans is localised: API error `title` and
@@ -1115,9 +1156,10 @@ because the state is in the database, and cached entries are invalidated through
 the queue broker where available. `[VERIFY]` SQLite locking when the server is
 running (WAL and busy timeout).
 
-**Locales.** One directory `locales/` with flat key/value files per language
-(`en.json`, `de.json`), shared by backend and frontend; English is the source
-and the fallback. CI checks key parity and placeholders.
+**Locales.** The server keeps gettext catalogs in `locales/` (`messages.pot`,
+`<lang>.po`), the web interface nested JSON files in `frontend/i18n/locales/`
+(`en.json`, `de.json`); English is the source and the fallback. Checks verify
+that the template matches the code, key parity and placeholders.
 
 **Local development.** mise daemons (pitchfork) with the shared names:
 `postgres`, `mariadb`, `rustfs` plus `bucket`, `nats`, `redis`, `openfga`,
@@ -1133,11 +1175,11 @@ and the fallback. CI checks key parity and placeholders.
 | P4  | Dex owns credentials and authentication: local users live in its built-in password connector (`enablePasswordDB`), connector users upstream. The application owns the user record (profile, state, groups, tuples, tokens), manages Dex's password entries through Dex's API in process, and never stores a credential.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | P5  | SCIM pre-provisions users and groups, linked at first sign-in by `auth.link_by`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | P6  | OpenFGA is derived state with a rebuild command; handlers write tuples through one service.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| P7  | OpenFGA on MariaDB works through `patches/openfga/*.patch` applied to the pinned upstream at build time, only for the embedded server, dropped when upstream fixes it; fallback is an embedded datastore on SQLite or PostgreSQL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| P7  | OpenFGA on MariaDB works through patches of upstream's MySQL migrations, applied in memory at start (`pkg/authz/migrations.go`), only for the embedded server and without a fork, dropped when upstream fixes it; fallback is an embedded datastore on SQLite or PostgreSQL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | P8  | Work is carried by a **durable queue**, not by polling database rows. The queue is NATS JetStream (work-queue streams with ack, redelivery and dead letters) behind one `queue` interface: `embedded` (JetStream in process, no listener, file store at `queue.embedded.path`, default `storage/queue`, on the same volume as SQLite and local uploads), or `nats` (external cluster, replicated streams). A change that must commit atomically with a domain change (tuple writes, deprovisioning) writes a small **outbox** row in the same transaction; a relay publishes it and deletes it. Wake-ups, cancellation, invalidation and live fan-out use the plain broker with at-most-once semantics. Handlers are idempotent, schedules fire once through a unique key, and a periodic reconcile re-derives state so a lost job heals. `queue.embedded.store` is `file` by default; `memory` is for tests and ephemeral setups. The embedded queue is refused with more than one replica. |
 | P9  | Files go through `upload` with `file` and `s3`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | P10 | Rate limiting is optional and off by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| P11 | English and German in backend and frontend, shared `locales/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| P11 | English and German in backend and frontend: gettext catalogs in `locales/` for the server, JSON files for the web interface.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | P12 | CLI and language SDKs live in their own repositories and are generated from the published OpenAPI document.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | P13 | Local services run as mise daemons.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | P14 | The bootstrap admin is a **local Dex user** created from `admin.*` at start. Identity (username, e-mail, platform-admin tuple) is reconciled on every start; the password follows `admin.password_policy`: `initial` (default, set only when the entry is created, never overwritten) or `enforce` (applied on every start). There is no built-in default password. Local users are managed offline with the `user` subcommand of the server binary.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -1412,3 +1454,4 @@ Recorded decisions, each reversible until the first stable release.
   when the application database is SQLite.
 
 [agents]: AGENTS.md
+[weblate]: https://hosted.weblate.org/
