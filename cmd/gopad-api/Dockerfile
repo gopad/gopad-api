@@ -28,14 +28,10 @@ ARG TARGETARCH
 
 RUN --mount=type=cache,target=/root/go/pkg \
     --mount=type=cache,target=/root/.cache/go-build \
-    task be:generate build:server GOOS=${TARGETOS} GOARCH=${TARGETARCH}
+    task be:generate build:server GOOS=${TARGETOS} GOARCH=${TARGETARCH} && \
+    install -d /var/lib/gopad
 
-FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-
-RUN apk upgrade --no-cache && \
-    apk add --no-cache ca-certificates mailcap && \
-    addgroup -g 1337 gopad && \
-    adduser -D -u 1337 -h /var/lib/gopad -G gopad gopad
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 
 EXPOSE 8000 8080
 VOLUME ["/var/lib/gopad"]
@@ -49,6 +45,7 @@ ENV GOPAD_API_UPLOAD_DRIVER="file"
 ENV GOPAD_API_UPLOAD_PATH="/var/lib/gopad/uploads"
 
 COPY --from=builder /src/bin/gopad-api /usr/bin/gopad-api
-COPY --from=builder --chown=1337:1337 /src/pkg/frontend/files /usr/share/gopad
+COPY --from=builder /src/pkg/frontend/files /usr/share/gopad
+COPY --from=builder --chown=65532:65532 /var/lib/gopad /var/lib/gopad
 WORKDIR /var/lib/gopad
-USER gopad
+USER nonroot
