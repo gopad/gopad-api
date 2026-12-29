@@ -1,0 +1,321 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: gopad-api\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to attach group to user"
+msgstr "Gruppe konnte nicht zum Benutzer hinzugefügt werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to attach user to group"
+msgstr "Benutzer konnte nicht zur Gruppe hinzugefügt werden"
+
+#: pkg/api/v1/authorize.go
+msgctxt "api"
+msgid "Failed to check authorization"
+msgstr "Berechtigung konnte nicht geprüft werden"
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to create document"
+msgstr "Dokument konnte nicht erstellt werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to create group"
+msgstr "Gruppe konnte nicht erstellt werden"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to create token"
+msgstr "Token konnte nicht erstellt werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to create user"
+msgstr "Benutzer konnte nicht erstellt werden"
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to create workspace"
+msgstr "Arbeitsbereich konnte nicht erstellt werden"
+
+#: pkg/api/v1/documents.go
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/profile.go
+#: pkg/api/v1/service_accounts.go
+#: pkg/api/v1/tokens.go
+#: pkg/api/v1/users.go
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to decode request"
+msgstr "Anfrage konnte nicht gelesen werden"
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to delete document"
+msgstr "Dokument konnte nicht gelöscht werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to delete group"
+msgstr "Gruppe konnte nicht gelöscht werden"
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to delete service account"
+msgstr "Servicekonto konnte nicht gelöscht werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to delete user"
+msgstr "Benutzer konnte nicht gelöscht werden"
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to delete workspace"
+msgstr "Arbeitsbereich konnte nicht gelöscht werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to drop group from user"
+msgstr "Gruppe konnte nicht vom Benutzer entfernt werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to drop user from group"
+msgstr "Benutzer konnte nicht von der Gruppe entfernt werden"
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Failed to find dead letter"
+msgstr "Dead Letter konnte nicht gefunden werden"
+
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to find group"
+msgstr "Gruppe konnte nicht gefunden werden"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to find token"
+msgstr "Token konnte nicht gefunden werden"
+
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to find user"
+msgstr "Benutzer konnte nicht gefunden werden"
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Failed to load dead letters"
+msgstr "Dead Letters konnten nicht geladen werden"
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to load documents"
+msgstr "Dokumente konnten nicht geladen werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to load group users"
+msgstr "Benutzer der Gruppe konnten nicht geladen werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to load groups"
+msgstr "Gruppen konnten nicht geladen werden"
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to load service accounts"
+msgstr "Servicekonten konnten nicht geladen werden"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to load tokens"
+msgstr "Tokens konnten nicht geladen werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to load user groups"
+msgstr "Gruppen des Benutzers konnten nicht geladen werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to load users"
+msgstr "Benutzer konnten nicht geladen werden"
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to load workspaces"
+msgstr "Arbeitsbereiche konnten nicht geladen werden"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to revoke token"
+msgstr "Token konnte nicht widerrufen werden"
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to update document"
+msgstr "Dokument konnte nicht aktualisiert werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to update group"
+msgstr "Gruppe konnte nicht aktualisiert werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to update group user perms"
+msgstr "Benutzer-Berechtigungen der Gruppe konnten nicht aktualisiert werden"
+
+#: pkg/api/v1/profile.go
+msgctxt "api"
+msgid "Failed to update profile"
+msgstr "Profil konnte nicht aktualisiert werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to update user"
+msgstr "Benutzer konnte nicht aktualisiert werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to update user group perms"
+msgstr "Gruppe-Berechtigungen des Benutzers konnten nicht aktualisiert werden"
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to update workspace"
+msgstr "Arbeitsbereich konnte nicht aktualisiert werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to validate group"
+msgstr "Gruppe konnte nicht validiert werden"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to validate group user"
+msgstr "Zuordnung von Gruppe und Benutzer konnte nicht validiert werden"
+
+#: pkg/api/v1/profile.go
+msgctxt "api"
+msgid "Failed to validate profile"
+msgstr "Profil konnte nicht validiert werden"
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to validate service account"
+msgstr "Servicekonto konnte nicht validiert werden"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to validate token"
+msgstr "Token konnte nicht validiert werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to validate user"
+msgstr "Benutzer konnte nicht validiert werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to validate user group"
+msgstr "Zuordnung von Benutzer und Gruppe konnte nicht validiert werden"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Group is already attached"
+msgstr "Gruppe ist bereits zugeordnet"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Group is not attached"
+msgstr "Gruppe ist nicht zugeordnet"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully attached group to user"
+msgstr "Gruppe erfolgreich zum Benutzer hinzugefügt"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully attached user to group"
+msgstr "Benutzer erfolgreich zur Gruppe hinzugefügt"
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Successfully deleted document"
+msgstr "Dokument erfolgreich gelöscht"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully deleted group"
+msgstr "Gruppe erfolgreich gelöscht"
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Successfully deleted service account"
+msgstr "Servicekonto erfolgreich gelöscht"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully deleted user"
+msgstr "Benutzer erfolgreich gelöscht"
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Successfully deleted workspace"
+msgstr "Arbeitsbereich erfolgreich gelöscht"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully dropped group from user"
+msgstr "Gruppe erfolgreich vom Benutzer entfernt"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully dropped user from group"
+msgstr "Benutzer erfolgreich von der Gruppe entfernt"
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Successfully revoked token"
+msgstr "Token erfolgreich widerrufen"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully updated group user perms"
+msgstr "Benutzer-Berechtigungen der Gruppe erfolgreich aktualisiert"
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully updated user group perms"
+msgstr "Gruppe-Berechtigungen des Benutzers erfolgreich aktualisiert"
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Unknown sort column, use failed_at, queue or attempts"
+msgstr "Unbekannte Sortierspalte, erlaubt sind failed_at, queue oder attempts"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "User is already attached"
+msgstr "Benutzer ist bereits zugeordnet"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "User is not attached"
+msgstr "Benutzer ist nicht zugeordnet"

@@ -1,0 +1,322 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: gopad-api\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: \n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Source-Language: en\n"
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to attach group to user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to attach user to group"
+msgstr ""
+
+#: pkg/api/v1/authorize.go
+msgctxt "api"
+msgid "Failed to check authorization"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to create document"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to create group"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to create token"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to create user"
+msgstr ""
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to create workspace"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/profile.go
+#: pkg/api/v1/service_accounts.go
+#: pkg/api/v1/tokens.go
+#: pkg/api/v1/users.go
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to decode request"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to delete document"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to delete group"
+msgstr ""
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to delete service account"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to delete user"
+msgstr ""
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to delete workspace"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to drop group from user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to drop user from group"
+msgstr ""
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Failed to find dead letter"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to find group"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to find token"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to find user"
+msgstr ""
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Failed to load dead letters"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to load documents"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to load group users"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to load groups"
+msgstr ""
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to load service accounts"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to load tokens"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to load user groups"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to load users"
+msgstr ""
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to load workspaces"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to revoke token"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Failed to update document"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to update group"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to update group user perms"
+msgstr ""
+
+#: pkg/api/v1/profile.go
+msgctxt "api"
+msgid "Failed to update profile"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to update user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to update user group perms"
+msgstr ""
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Failed to update workspace"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to validate group"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Failed to validate group user"
+msgstr ""
+
+#: pkg/api/v1/profile.go
+msgctxt "api"
+msgid "Failed to validate profile"
+msgstr ""
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Failed to validate service account"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Failed to validate token"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to validate user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Failed to validate user group"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Group is already attached"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Group is not attached"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully attached group to user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully attached user to group"
+msgstr ""
+
+#: pkg/api/v1/documents.go
+msgctxt "api"
+msgid "Successfully deleted document"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully deleted group"
+msgstr ""
+
+#: pkg/api/v1/service_accounts.go
+msgctxt "api"
+msgid "Successfully deleted service account"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully deleted user"
+msgstr ""
+
+#: pkg/api/v1/workspaces.go
+msgctxt "api"
+msgid "Successfully deleted workspace"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully dropped group from user"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully dropped user from group"
+msgstr ""
+
+#: pkg/api/v1/tokens.go
+msgctxt "api"
+msgid "Successfully revoked token"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "Successfully updated group user perms"
+msgstr ""
+
+#: pkg/api/v1/users.go
+msgctxt "api"
+msgid "Successfully updated user group perms"
+msgstr ""
+
+#: pkg/api/v1/deadletters.go
+msgctxt "api"
+msgid "Unknown sort column, use failed_at, queue or attempts"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "User is already attached"
+msgstr ""
+
+#: pkg/api/v1/groups.go
+msgctxt "api"
+msgid "User is not attached"
+msgstr ""
