@@ -1,0 +1,51 @@
+title = "gopad-api"
+minVersion = "2.0.0"
+
+prefilter = '''
+matchesAny(attributes.path, [
+  `^Taskfile\.yml$`,
+  `^mise\.toml$`,
+  `^SPEC\.md$`,
+
+  `^config/`,
+
+  `^hack/.*\.env$`,
+  `^hack/compose/`,
+
+  `^chart/ci/.*\.yaml$`,
+  `^chart/values\.yaml$`,
+
+  `(^|/)[^/]+_test\.go$`,
+  `^pkg/store/storetest/`,
+  `^pkg/api/v1/gen\.go$`,
+  `^pkg/command/flags/[^/]+\.go$`,
+
+  `^frontend/.*\.(test|spec)\.ts$`,
+  `^frontend/locales/[a-z]+/[^/]+\.json$`,
+  `^frontend/lib/schema-form\.ts$`,
+
+  `^mise-tasks/test/container$`,
+])
+|| attributes["git.sha"] in [
+  "155c3f5ad805008cce60fd9e85d9b6f1a2690838",
+  "58f7a8d621ab91973905c1323341a805dbe2aa55",
+  "03bf55a841f279b7e90dfcf23478b8b90a70127a",
+  "e8ca3714ae78f26898a3f5ed86d1b84c173ae536",
+  "3bf5b5713a1772ae87d3da2d63e98db51f50e3d1",
+  "1b48864998de6c1ec275e8c060dd192b380ccfd1",
+  "f3f738a738f697e6f563fc1573edb28ab5d68f15",
+  "acee088ec85a63018cbdccc978781686b611e950",
+]
+'''
+
+filter = '''
+matchesAny(finding.secret, [`p455w0rd`])
+|| (attributes.path == "README.md" || matchesAny(finding.secret, [
+  `TBD`,
+]))
+|| (matchesAny(attributes.path, [`^\.github/workflows/[^/]+\.ya?ml$`])
+  && matchesAny(finding.line, [`^\s*(POSTGRES_|MARIADB_|AUTHZ_).*:\s*gopad\s*$`]))
+'''
+
+[extend]
+useDefault = true
