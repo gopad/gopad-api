@@ -812,7 +812,6 @@ The OpenAPI spec (`openapi/v1.yaml`) is the **single source of truth**.
 | `docker.yml`    | tag / push | container image publishing (GHCR)                   |
 | `openapi.yml`   | push       | OpenAPI validation                                  |
 | `tools.yml`     | schedule   | dependency updates                                  |
-| `automerge.yml` | PR         | auto-merge Dependabot PRs                           |
 
 ---
 
